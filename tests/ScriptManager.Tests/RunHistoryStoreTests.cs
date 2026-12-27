@@ -258,6 +258,44 @@ public sealed class RunHistoryStoreTests : IDisposable
         Assert.Contains("发现 2 个问题", singleSummary);
     }
 
+    [Theory]
+    [InlineData("上次运行失败，重试成功", 0, false, null, RunHistoryItemStatus.Succeeded)]
+    [InlineData("ERROR 上次已手动停止", 0, false, null, RunHistoryItemStatus.Succeeded)]
+    [InlineData("上次已手动停止", 1, false, null, RunHistoryItemStatus.Failed)]
+    [InlineData("开始执行", 0, false, "上次已手动停止，本次未完成", RunHistoryItemStatus.Failed)]
+    [InlineData("上次运行失败", 1, true, null, RunHistoryItemStatus.Cancelled)]
+    public void Load_UsesReportVerdictInsteadOfLogText(
+        string message, int exitCode, bool stopped, string? error, RunHistoryItemStatus expected)
+    {
+        var now = DateTimeOffset.Now;
+        var dir = RunMonitor.NewReportDirectory(_paths, "demo", now);
+        using var logs = new LogHubService(_paths);
+        using var monitor = new RunMonitor(
+            new ScriptManifest { Id = "demo", Name = "Demo" }, ExecutionSessionMode.MainDesktop,
+            "demo.exe", dir, new RunMonitorOptions(TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(2)), logs);
+        monitor.AddLog(new LogEntry(now, "demo", LogLevelKind.StdOut, "stdout", message));
+        var path = monitor.Finish(new ScriptRunResult("demo", exitCode, stopped, error));
+        Assert.Contains(message, File.ReadAllText(path));
+
+        var entry = Assert.Single(_store.Load(now));
+        Assert.Equal(expected, Assert.Single(entry.Items).Status);
+    }
+
+    [Theory]
+    [InlineData("<dt>退出码</dt><dd>9</dd>", RunHistoryItemStatus.Failed)]
+    [InlineData("<dt>退出码</dt><dd>—（已停止）</dd>", RunHistoryItemStatus.Cancelled)]
+    [InlineData("<span class=\"badge bad\">运行失败</span>", RunHistoryItemStatus.Failed)]
+    [InlineData("<span class=\"badge bad\">错误</span>", RunHistoryItemStatus.Succeeded)]
+    public void Load_RecognizesLegacyResultFieldsWithoutVerdict(string fields, RunHistoryItemStatus expected)
+    {
+        var now = DateTimeOffset.Now;
+        var dir = RunMonitor.NewReportDirectory(_paths, "demo", now);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "report.html"), $"<html><h1>Demo</h1>{fields}</html>");
+
+        Assert.Equal(expected, Assert.Single(Assert.Single(_store.Load(now)).Items).Status);
+    }
+
     [Fact]
     public async Task Load_DiscoversLegacyReportFolders_WithoutDuplicatingStoredEntries()
     {
@@ -313,6 +351,22 @@ public sealed class RunHistoryStoreTests : IDisposable
         // Custom reset hour (4 AM): 04:59 belongs to Dec 2.
         Assert.Equal(new DateOnly(2026, 12, 2), DailyResetSchedule.GetLogicalDate(beforeReset, resetHour: 4));
         Assert.Equal(new DateOnly(2026, 12, 1), DailyResetSchedule.GetLogicalDate(new DateTimeOffset(2026, 12, 2, 3, 59, 59, offset), resetHour: 4));
+    }
+
+    [Theory]
+    [InlineData("<div class=\"verdict warn\">已手动停止</div><dt>退出码</dt><dd>-1</dd>", RunHistoryItemStatus.Cancelled)]
+    [InlineData("<div class=\"verdict bad\">失败：任务未完成</div><dt>退出码</dt><dd>0</dd>", RunHistoryItemStatus.Failed)]
+    [InlineData("<div class=\"verdict warn\">已完成，但运行中发现问题</div>", RunHistoryItemStatus.Succeeded)]
+    public void Load_RespectsVerdictEvenWhenLogsQuoteResultMarkup(string fields, RunHistoryItemStatus expected)
+    {
+        var now = DateTimeOffset.Now;
+        var dir = RunMonitor.NewReportDirectory(_paths, "demo", now);
+        Directory.CreateDirectory(dir);
+        var quoted = System.Net.WebUtility.HtmlEncode(
+            "<div class=\"verdict warn\">已手动停止</div><span class=\"badge bad\">运行失败</span>");
+        File.WriteAllText(Path.Combine(dir, "report.html"), $"<html><header>{fields}</header><pre>{quoted}</pre></html>");
+
+        Assert.Equal(expected, Assert.Single(Assert.Single(_store.Load(now)).Items).Status);
     }
 
     [Fact]
