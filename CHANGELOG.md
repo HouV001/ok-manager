@@ -3,6 +3,15 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.65 (2026-12-28)
+- Added MaaNikki for Infinity Nikki, with installation, automatic updates before a run and instance selection. Existing custom MaaNikki projects now use UTF-8 unless you chose another encoding. Thanks to @white1434 (#148).
+- Fixed a child session issue where a game could stay at 1936×1089 after its frame was removed. If the client area retains the old outer dimensions, OK-Manager retries fitting that window to the screen and stops after five consecutive failures (#141).
+- Fixed garbled Chinese text in logs and reports from scripts using `ansi`, including ZZZ OneDragon, when Windows uses the UTF-8 system code page (#147).
+- Restoring run history from HTML reports no longer mistakes log messages for a failed or manually stopped run (#142).
+- Running the same project twice within one second now saves separate reports (#143).
+- Exporting logs preserves existing archives if a filename conflicts or the export fails (#144).
+- Corrected the tooltip in Simplified Chinese, Traditional Chinese and English to clarify that the selected location applies both to opening the UI and to running tasks (#145).
+
 ## v0.1.64 (2026-12-27)
 - A scheduled run whose time arrives while the previous queue is still closing no longer gets skipped. OK-Manager checks again as soon as the old queue has finished cleaning up (#133).
 - The queue no longer waits indefinitely for an update. Update checks, download responses and stalled downloads each time out after two minutes, and the queue continues with the installed version (#136).
