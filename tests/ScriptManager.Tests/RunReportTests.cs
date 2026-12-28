@@ -193,6 +193,26 @@ public sealed class RunReportTests : IDisposable
     }
 
     [Fact]
+    public void MaaNikki_Utf8OutputSurvivesReportGenerationAndManualEncodingWins()
+    {
+        var script = Path.Combine(_tempRoot, "MaaNikki.exe");
+        File.WriteAllBytes(script, []);
+        var project = new CustomProjectDefinition { Id = "custom-nikki", Name = "Nikki", ScriptPath = script };
+        var manifest = ManifestService.CreateQueueRunManifest(CustomScriptService.CreateManifest(project));
+        var encoding = ProcessOutputEncoding.Resolve(manifest.OutputEncoding, out var unknown);
+        Assert.False(unknown);
+        Assert.NotNull(encoding);
+        const string summary = "本轮队列结束：完成 14 项（含跳过 9 项）";
+        using var monitor = NewMonitor(manifest);
+        var message = encoding.GetString(System.Text.Encoding.UTF8.GetBytes(summary));
+        monitor.AddLog(new LogEntry(DateTimeOffset.UtcNow, manifest.Id, LogLevelKind.StdOut, "stdout", message));
+        var path = monitor.Finish(new ScriptRunResult(manifest.Id, 0, false));
+        Assert.Contains(summary, File.ReadAllText(path, new System.Text.UTF8Encoding(false, true)));
+        project.OutputEncoding = "ansi";
+        Assert.Equal("ansi", CustomScriptService.CreateManifest(project).OutputEncoding);
+    }
+
+    [Fact]
     public void Finish_WritesReportWithIssues_AndDeletesUnkeptFrames()
     {
         var monitor = NewMonitor();
@@ -229,6 +249,81 @@ public sealed class RunReportTests : IDisposable
         Assert.True(titled.Matches("x.exe", "Wuthering Waves  "));
         Assert.False(titled.Matches("x.exe", "Notepad"));
         Assert.False(new GameWindowSpec().Matches("x.exe", "anything"));
+    }
+
+    [Fact]
+    public async Task SameSecondReports_RetainSeparateFilesAndCanBeDiscoveredAndCleaned()
+    {
+        var now = new DateTimeOffset(new DateTime(2026, 12, 5, 12, 0, 0, DateTimeKind.Local));
+        string WriteReport(string text)
+        {
+            var dir = RunMonitor.NewReportDirectory(_paths, "demo-pc", now);
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "report.html"), text);
+            return dir;
+        }
+
+        var first = WriteReport("first");
+        var second = WriteReport("second");
+        Assert.Equal("demo-pc-20261205-120000", Path.GetFileName(first));
+        Assert.Equal("first", File.ReadAllText(Path.Combine(first, "report.html")));
+        Assert.Equal("second", File.ReadAllText(Path.Combine(second, "report.html")));
+
+        var history = new RunHistoryStoreService(_paths);
+        var entries = history.Load(now);
+        Assert.Equal(2, entries.Count);
+        Assert.All(entries, entry => Assert.Equal("demo-pc", Assert.Single(entry.Items).ScriptId));
+        Assert.Equal(Path.Combine(second, "report.html"), Assert.Single(entries[0].Items).ReportPath);
+        Directory.SetLastWriteTime(second, now.AddDays(8).LocalDateTime);
+        var export = LogExportService.ExportLatestLogs(_paths, downloadsDirectoryOverride: _tempRoot);
+        Assert.Equal(DateOnly.FromDateTime(now.LocalDateTime), export.ExportedDate);
+        Assert.Equal(2, export.IncludedReportCount);
+
+        var unrelated = Directory.CreateDirectory(first + "-2026");
+        File.WriteAllText(Path.Combine(unrelated.FullName, "report.html"), "unrelated");
+        Assert.Equal((0, 2, 0), await history.CleanAsync(ReportRange.All, now));
+        Assert.True(Directory.Exists(unrelated.FullName));
+    }
+
+    [Fact]
+    public void SameSecondReports_KeepTheNewestForTheRightScriptAndExpireByStartTime()
+    {
+        var now = new DateTimeOffset(new DateTime(2026, 12, 5, 12, 0, 0, DateTimeKind.Local));
+        var first = RunMonitor.NewReportDirectory(_paths, "demo", now);
+        var second = RunMonitor.NewReportDirectory(_paths, "demo", now);
+        var other = RunMonitor.NewReportDirectory(_paths, "demo-pc", now);
+        Assert.NotEqual(first, second);
+        Assert.True(Directory.Exists(second));
+
+        RunMonitor.PruneOldReports(_paths, "demo", keep: 1);
+        Assert.False(Directory.Exists(first));
+        Assert.True(Directory.Exists(second));
+        Assert.True(Directory.Exists(other));
+
+        // Pruning the unsuffixed folder must not let a third run reuse the oldest name.
+        var third = RunMonitor.NewReportDirectory(_paths, "demo", now);
+        RunMonitor.PruneOldReports(_paths, "demo", keep: 1);
+        Assert.NotEqual(first, third);
+        Assert.False(Directory.Exists(second));
+        Assert.True(Directory.Exists(third));
+
+        Directory.SetLastWriteTime(third, now.AddDays(8).LocalDateTime);
+        RunMonitor.DeleteExpiredReports(_paths, now.AddDays(8).LocalDateTime);
+        Assert.False(Directory.Exists(third));
+    }
+
+    [Fact]
+    public void SameSecondReports_SkipAnExistingNumberDespiteWindowsCasing()
+    {
+        var now = new DateTimeOffset(new DateTime(2026, 12, 5, 12, 0, 0, DateTimeKind.Local));
+        var first = RunMonitor.NewReportDirectory(_paths, "pc", now);
+        Directory.CreateDirectory(first);
+        var existing = Directory.CreateDirectory(first + "-RUN0001");
+
+        var next = RunMonitor.NewReportDirectory(_paths, "pc", now);
+
+        Assert.NotEqual(first, next, StringComparer.OrdinalIgnoreCase);
+        Assert.NotEqual(existing.FullName, next, StringComparer.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -306,6 +401,32 @@ public sealed class RunReportTests : IDisposable
         Assert.Contains("ERROR something broke", html);
         Assert.Contains("-game.jpg", html);
         Assert.DoesNotContain("-app.jpg", html);
+    }
+
+    [Fact]
+    public async Task SameSecondReports_ReserveEveryConcurrentFolderBeforeWriting()
+    {
+        var now = DateTimeOffset.Now;
+        var folders = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ =>
+            Task.Run(() => RunMonitor.NewReportDirectory(_paths, "demo-pc", now))));
+
+        Assert.Equal(12, folders.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.All(folders, path => Assert.True(Directory.Exists(path)));
+        Assert.Contains(folders, path => path.EndsWith("-run0011", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SameSecondReports_ExhaustionLeavesPreviousFilesIntact()
+    {
+        var now = DateTimeOffset.Now;
+        var first = RunMonitor.NewReportDirectory(_paths, "demo-pc", now);
+        var last = Directory.CreateDirectory(first + "-run9999");
+        var report = Path.Combine(last.FullName, "report.html");
+        File.WriteAllText(report, "preserve");
+
+        Assert.Throws<IOException>(() => RunMonitor.NewReportDirectory(_paths, "demo-pc", now));
+        Assert.Equal("preserve", File.ReadAllText(report));
+        Assert.Equal(2, Directory.GetDirectories(RunMonitor.ReportsRoot(_paths)).Length);
     }
 
     [Fact]

@@ -58,6 +58,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private DateOnly _lastLogicalDate;
     private bool _allowOnStartAutoRun = true;
     private bool _isAutoRunCheckActive;
+    /// <summary>Set while started plans still prepare and cannot take in further ones.</summary>
+    private object? _startingPlans;
     private KeepAwakeHold? _queueKeepAwake;
     private KeepAwakeHold? _preRunKeepAwake;
     private readonly ScheduledQueueHandoff _scheduleHandoff;
@@ -278,6 +280,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 AppState.LastExitedAfterQueueLogicalDate = null;
                 _ = StateStore.SaveAsync(AppState);
             }
+            if (GroupSchedulePlanner.InitializeCatchUp(AppState.Scheduling, DateTime.Now))
+                _ = StateStore.SaveAsync(AppState);
             ApplyManifestsOnce(manifestResult);
 
             _logHub.LogInfo(
@@ -1645,6 +1649,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
                 // Keep the queue and its cancellation token alive until all overlapping slots finish.
                 // Manual plans keep their own queue and power policy.
+                _startingPlans = null;
                 _appendPlans = scheduledSlot is null ? null : (incoming, slot, label) =>
                 {
                     scheduledSlot = slot;
@@ -2565,10 +2570,13 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private async Task StartPlansAsync(IReadOnlyList<PlanFlow> flows, DateTime? slot, string label, bool fromPhone = false)
     {
         QueueVm.ScheduledRunLabel = label;
+        var starting = new object();
+        if (slot.HasValue) _startingPlans = starting;
         try { await RunQueueAsync(slot.HasValue, flows: flows, scheduledSlot: slot, fromPhone: fromPhone); }
         catch (Exception ex) { _logHub.LogError("system", ex.Message, Loc.Get("Sched_Title")); }
         finally
         {
+            if (_startingPlans == starting) _startingPlans = null;
             // History saving may have yielded to the next plan. Never clear its live results.
             if (!QueueVm.IsQueueRunning) QueueVm.ScheduledRunLabel = null;
         }
@@ -2660,13 +2668,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 ReleasePreRunKeepAwake();
 
             var batch = GroupSchedulePlanner.FindDue(s, now);
-            if (batch is null) return;
-            var dueText = $"{batch.Names} · {batch.Slot:MM-dd HH:mm}";
+            // Plans that are still starting cannot take in another one yet. Leave it due for the next check.
+            if (batch is null || _startingPlans is not null) return;
+            var dueText = batch.Label;
             var day = DailyResetSchedule.GetLogicalDate(DateTimeOffset.Now, AppState.DailyResetHour);
-            var completed = CompletedProjects(day);
             var known = ScriptsVm.Scripts.Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var flows = batch.BuildFlows(completed.Contains, known.Contains);
-            var skippedCompleted = flows.Count == 0 && batch.SelectProjects(_ => false).Overlaps(completed);
+            var flows = batch.BuildFlows(batch.DoneBy(CompletedProjects, DateTimeOffset.Now, AppState.DailyResetHour),
+                known.Contains);
+            var skippedCompleted = flows.Count == 0 && batch.BuildFlows(_ => false, known.Contains).Count > 0;
             batch.MarkFired();
             if (flows.Count == 0 || stopped || QueueVm.IsStopping || QueueVm.IsSingleRunActive ||
                 (_appendPlans is null && (QueueVm.IsQueueRunning || ScriptsVm.Scripts.Any(x => x.IsBusy || x.IsRunning))))
@@ -2680,7 +2689,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
             AppState.LastAutoQueueRunLogicalDate = QueueAutoRunScheduler.FormatLogicalDate(day);
             var save = StateStore.SaveAsync(AppState);
-            _logHub.LogInfo("system", Loc.Format("Sched_TriggeredLog", dueText), Loc.Get("Common_System"));
+            _logHub.LogInfo("system", Loc.Format(batch.IsCatchUp ? "Sched_CatchUpLog" : "Sched_TriggeredLog", dueText), Loc.Get("Common_System"));
             ReleasePreRunKeepAwake();
             if (_appendPlans is { } append) append(flows, batch.Slot, dueText);
             else _ = StartPlansAsync(flows, batch.Slot, dueText);

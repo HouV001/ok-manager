@@ -85,7 +85,7 @@ internal static partial class Translations
         ["Scripts_QueueInstanceTooltip"] = "要执行的实例（在该软件中保存的实例）；默认执行软件中设置为自动执行的实例",
         ["Scripts_QueueBetterGiProfileTooltip"] = "要执行的 BetterGI 一条龙配置（读取自 User/OneDragon）；默认执行 BetterGI 当前选中的配置",
         ["Scripts_ResolutionTooltip"] = "执行任务前调整游戏分辨率",
-        ["Scripts_SessionModeTooltip"] = "选择任务运行位置。打开界面始终使用主桌面。",
+        ["Scripts_SessionModeTooltip"] = "选择打开界面和运行任务的位置。",
         ["Scripts_DesktopSessionSingle"] = "游戏 PC 端（非模拟器，单选）",
         ["Scripts_PcClientMainDesktop"] = "PC 端 · 主桌面",
         ["Scripts_PcClientChildSession"] = "PC 端 · 子会话",
@@ -851,7 +851,7 @@ internal static partial class Translations
         ["Sched_EnableTime"] = "启用此时间点",
         ["Sched_RemoveTime"] = "删除时间点",
         ["Sched_LastPower"] = "当天只有最后一个有效时间点的任务全部结束后才执行电源操作。",
-        ["Sched_GroupHelp"] = "选择任务并启用时间点。错过的时间点不补跑。",
+        ["Sched_GroupHelp"] = "选择任务并启用时间点。{0}",
         ["Sched_ManualHint"] = "可在同一天重复执行已勾选的项目。任务计划不受影响。",
         ["Sched_RemoveSuccessful"] = "运行结束后自动移出手动队列中全部目标均成功的项目",
         ["Plan_Follow"] = "跟随项目卡片",
@@ -908,7 +908,14 @@ internal static partial class Translations
         ["Sched_WarnShutdownWake"] = "关机后的电脑无法被定时唤醒。如需为下次定时运行唤醒，请选择「睡眠」或「休眠」。",
         ["Sched_DailyTimeLabel"] = "启动时间",
         ["Sched_TimesTitle"] = "按任务计划运行",
-        ["Sched_TimesDesc"] = "可在 {0} 唤醒电脑，{1} 启动任务。错过不补跑。",
+        ["Sched_TimesDesc"] = "可在 {0} 唤醒电脑，{1} 启动任务。{2}",
+        ["Sched_MissedCaughtUp"] = "错过的时间点会在 {0} 小时内补跑。",
+        ["Sched_MissedSkipped"] = "错过的时间点不补跑。",
+        ["Sched_CatchUpTitle"] = "补跑错过的时间点",
+        ["Sched_CatchUpDesc"] = "适用于所有计划。管家未打开，或电脑关机、睡眠时错过的时间点，会在打开管家或电脑恢复后补跑。每个计划只补跑最近一次，超过时限则跳过。",
+        ["Sched_CatchUpHour"] = "错过 1 小时以内",
+        ["Sched_CatchUpHours"] = "错过 {0} 小时以内",
+        ["Sched_CatchUpLog"] = "开始补跑错过的定时任务（{0}）。",
         ["Sched_AutoRunTitle"] = "队列启动方式",
         ["Sched_AutoRunDesc"] = "每天最多自动运行一次，以设置中的「每日刷新时间」为准。",
         ["Sched_WakeTitle"] = "唤醒电脑",

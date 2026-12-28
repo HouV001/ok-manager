@@ -57,7 +57,8 @@ public sealed partial class RunHistoryStoreService
             }
         }
 
-        foreach (var legacy in DiscoverLegacyReports(cutoff, knownReportPaths))
+        // The final time sort is stable. Newer same-second report numbers come first on ties.
+        foreach (var legacy in DiscoverLegacyReports(cutoff, knownReportPaths).OrderByDescending(e => e.Id, StringComparer.OrdinalIgnoreCase))
         {
             entries.Add(legacy);
         }
@@ -219,23 +220,9 @@ public sealed partial class RunHistoryStoreService
     private static RunHistoryEntry? TryParseLegacyReport(string dir, string reportPath, DateTimeOffset cutoff)
     {
         var folderName = Path.GetFileName(dir);
-        if (string.IsNullOrWhiteSpace(folderName) || folderName.Length <= 16)
+        if (!RunMonitor.TryParseReportName(folderName, out var scriptId, out var startedAt) || startedAt < cutoff)
             return null;
 
-        if (!DateTimeOffset.TryParseExact(
-                folderName[^15..],
-                "yyyyMMdd-HHmmss",
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeLocal,
-                out var startedAt))
-        {
-            return null;
-        }
-
-        if (startedAt < cutoff)
-            return null;
-
-        var scriptId = folderName[..^16];
         var scriptName = scriptId;
         var endedAt = new DateTimeOffset(File.GetLastWriteTime(reportPath));
         if (endedAt < startedAt) endedAt = startedAt;
@@ -267,15 +254,17 @@ public sealed partial class RunHistoryStoreService
             if (modeMatch.Success)
                 targetName = WebUtility.HtmlDecode(modeMatch.Groups[1].Value.Trim());
 
-            var codeMatch = MetaFieldRegex("退出码").Match(html);
-            if (codeMatch.Success && int.TryParse(codeMatch.Groups[1].Value.Trim(), out var parsedCode))
+            var code = MetaFieldRegex("退出码").Match(html).Groups[1].Value.Trim();
+            if (int.TryParse(code, out var parsedCode))
                 exitCode = parsedCode;
 
             issueCount = IssueArticleRegex().Matches(html).Count;
 
-            if (html.Contains("已手动停止", StringComparison.Ordinal))
+            // Only trust result fields. Titles, commands and log excerpts can mention earlier runs.
+            if (code == "—（已停止）" || html.Contains("<div class=\"verdict warn\">已手动停止</div>", StringComparison.Ordinal))
                 status = RunHistoryItemStatus.Cancelled;
-            else if (html.Contains("运行失败", StringComparison.Ordinal) || exitCode != 0)
+            else if (exitCode != 0 || html.Contains("<div class=\"verdict bad\">", StringComparison.Ordinal)
+                     || html.Contains("<span class=\"badge bad\">运行失败</span>", StringComparison.Ordinal))
                 status = RunHistoryItemStatus.Failed;
         }
         catch
