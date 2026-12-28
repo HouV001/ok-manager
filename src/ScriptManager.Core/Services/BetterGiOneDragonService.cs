@@ -12,6 +12,12 @@ public static class BetterGiOneDragonService
 {
     public const string StartOneDragonArgument = "startOneDragon";
 
+    /// <summary>In front of the name of a script group (配置组), which is chosen from the same list as the profiles.</summary>
+    public const string StartGroupsArgument = "--startGroups";
+
+    public static string? GroupName(string? choice) =>
+        choice?.StartsWith(StartGroupsArgument + " ", StringComparison.Ordinal) == true ? choice[(StartGroupsArgument.Length + 1)..] : null;
+
     // Keep attempt errors until the same task retries or reports explicit recovery.
     internal sealed class AttemptFailures
     {
@@ -68,6 +74,12 @@ public static class BetterGiOneDragonService
     public static void PrepareQueueExit(ScriptManifest run, string installDirectory, string? profileName, LogHubService logs)
     {
         if (run.Id != "bettergi" || run.CompletionLogPattern is null) return;
+        if (GroupName(profileName) is not null)
+        {
+            // BetterGI stays open after a script group and names the group when it is through.
+            run.CompletionLogPattern = @"配置组 .+ 执行结束\s*$";
+            return;
+        }
         if (LeavesAppOpen(installDirectory, profileName))
         {
             logs.LogWarning(run.Id,
@@ -147,9 +159,28 @@ public static class BetterGiOneDragonService
         return names;
     }
 
-    /// <summary>Appends the quoted profile name to <c>startOneDragon</c>.</summary>
+    /// <summary>Script groups saved under <c>User/ScriptGroup/*.json</c>, each as <see cref="AppendProfileArgument"/> takes it.</summary>
+    public static IReadOnlyList<string> LoadGroups(string installDirectory)
+    {
+        var folder = Path.Combine(installDirectory ?? string.Empty, "User", "ScriptGroup");
+        try
+        {
+            return Directory.Exists(folder)
+                ? Directory.EnumerateFiles(folder, "*.json").Order(StringComparer.OrdinalIgnoreCase)
+                    .Select(ReadProfileName).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Select(name => $"{StartGroupsArgument} {name}").ToList()
+                : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Appends the quoted profile name to <c>startOneDragon</c>, or starts a script group in its place.</summary>
     public static string AppendProfileArgument(string? arguments, string profileName)
     {
+        if (GroupName(profileName) is { } group) return $"{StartGroupsArgument} \"{group.Replace("\"", "\\\"")}\"";
         var quoted = "\"" + profileName.Replace("\"", "\\\"") + "\"";
         return string.IsNullOrWhiteSpace(arguments)
             ? $"{StartOneDragonArgument} {quoted}"

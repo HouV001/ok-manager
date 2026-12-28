@@ -84,6 +84,23 @@ public static class DailyResetSchedule
         return latest;
     }
 
+    /// <summary>
+    /// What became of every task within <paramref name="logicalDate"/>: the newest result of each, whether the queue, a plan
+    /// or a person has started it.
+    /// </summary>
+    public static Dictionary<(string ScriptId, string? TaskName), RunHistoryItem> GetLatestItemPerTaskForDay(
+        IEnumerable<RunHistoryEntry> entries, DateOnly logicalDate, int resetHour = DefaultResetHour)
+    {
+        var latest = new Dictionary<(string, string?), RunHistoryItem>();
+        foreach (var item in entries.SelectMany(e => QueueAttempt.ResultsByTask(e.Items)))
+        {
+            if (GetLogicalDate(item.StartedAt, resetHour) != logicalDate) continue;
+            var key = (item.ScriptId.ToLowerInvariant(), item.TaskName);
+            if (!latest.TryGetValue(key, out var existing) || IsNewer(item, existing)) latest[key] = item;
+        }
+        return latest;
+    }
+
     public static Dictionary<string, RunHistoryItem> GetQueueProgress(
         IEnumerable<RunHistoryEntry> entries, DateOnly day, AppState state)
     {

@@ -80,7 +80,10 @@ public static partial class OkScriptTaskNames
         return null;
     }
 
-    /// <summary>Finds <c>class ClassName</c> and the first <c>self.name = "..."</c> in its body.</summary>
+    /// <summary>
+    /// Finds <c>class ClassName</c> and the first <c>self.name = "..."</c> in its body, or else the <c>title</c> it sets for
+    /// a shared base class to use: <c>title, mode = "...", "..."</c>.
+    /// </summary>
     public static string? ExtractTaskName(string source, string className)
     {
         var classMatch = new Regex(@"^class\s+" + Regex.Escape(className) + @"\b[^\n]*:", RegexOptions.Multiline).Match(source);
@@ -91,6 +94,7 @@ public static partial class OkScriptTaskNames
         var body = next.Success ? source[bodyStart..next.Index] : source[bodyStart..];
 
         var nameMatch = SelfNameAssignment().Match(body);
+        if (!nameMatch.Success) nameMatch = ClassTitle().Match(body);
         if (!nameMatch.Success) return null;
         var value = Unescape(nameMatch.Groups["value"].Value).Trim();
         return value.Length == 0 ? null : value;
@@ -246,4 +250,7 @@ public static partial class OkScriptTaskNames
 
     [GeneratedRegex(@"self\.name\s*=\s*(?:_\(\s*)?(?<q>['""])(?<value>(?:\\.|(?!\k<q>).)*)\k<q>")]
     private static partial Regex SelfNameAssignment();
+
+    [GeneratedRegex(@"^[ \t]+title\b[\w \t,]*=\s*(?<q>['""])(?<value>(?:\\.|(?!\k<q>).)*)\k<q>", RegexOptions.Multiline)]
+    private static partial Regex ClassTitle();
 }

@@ -39,6 +39,7 @@
   "executable": "AALC.exe",
   "arguments": "",
   "queueArguments": "start --exit 6",
+  "queueArgumentsKeepingGame": "start --exit 5",
   "workingDirectory": "",
   "gameWindow": {
     "process": "LimbusCompany.exe"

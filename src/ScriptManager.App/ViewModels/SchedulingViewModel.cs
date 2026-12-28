@@ -127,10 +127,49 @@ public partial class SchedulingViewModel : ViewModelBase
         if (group is null) return;
         if (ConfirmRemoval is not null && !await ConfirmRemoval(Loc.Get("Sched_RemoveGroup"),
                 Loc.Format("Sched_ConfirmRemove", group.Name), Loc.Get("Custom_Remove"))) return;
-        Groups.Remove(group);
+        RemovePlan(group);
+    }
+
+    /// <summary>Removes a plan without asking.</summary>
+    public void RemovePlan(ScheduleGroupViewModel plan)
+    {
+        Groups.Remove(plan);
         SelectedPlan = Groups.FirstOrDefault();
-        _appState.Scheduling.Groups.Remove(group.Model);
+        _appState.Scheduling.Groups.Remove(plan.Model);
         ScheduleCommit();
+    }
+
+    /// <summary>Gives <paramref name="plan"/> everything <paramref name="edited"/> says, or adds it as a new plan when there is none.</summary>
+    public ScheduleGroupViewModel SavePlan(ScheduleGroupViewModel? plan, ScheduleGroup edited)
+    {
+        var model = plan?.Model ?? new ScheduleGroup { Mode = edited.Mode };
+        // As when the kind of plan is switched here: the times of the other kind are kept for switching back.
+        if (model.Mode != edited.Mode) model.InactiveTimes = model.Times;
+        model.Name = edited.Name;
+        model.Enabled = edited.Enabled;
+        model.Mode = edited.Mode;
+        model.SkipCompleted = edited.SkipCompleted;
+        model.Times = edited.Times;
+        if (edited.Mode == PlanMode.Sequence) model.Steps = edited.Steps;
+        // A time that has already passed today waits for its next day instead of starting right now.
+        var now = ScheduledRunPlanner.FormatSlot(DateTime.Now);
+        foreach (var time in model.Times) time.LastFiredSlot = now;
+
+        var saved = new ScheduleGroupViewModel(model, ScheduleCommit);
+        saved.RefreshMembers(Projects());
+        var shown = plan is null || SelectedPlan == plan;
+        if (plan is null)
+        {
+            _appState.Scheduling.Groups.Add(model);
+            Groups.Add(saved);
+        }
+        else
+        {
+            Groups[Groups.IndexOf(plan)] = saved;
+        }
+        if (shown) SelectedPlan = saved;
+        ScheduleCommit();
+        return saved;
     }
 
     /// <summary>Set by the main view model: how many projects the queue holds.</summary>
@@ -204,6 +243,17 @@ public partial class SchedulingViewModel : ViewModelBase
     {
         if (_isLoading) return;
         _appState.Scheduling.RemoveSuccessfulQueueEntries = value;
+        await SaveSettingsAsync();
+    }
+
+    /// <summary>Close other games before a project of a queue or plan starts, and its own once it is done.</summary>
+    [ObservableProperty]
+    private bool _closeGameAfterRun;
+
+    async partial void OnCloseGameAfterRunChanged(bool value)
+    {
+        if (_isLoading) return;
+        _appState.Scheduling.CloseGameAfterRun = value;
         await SaveSettingsAsync();
     }
 
@@ -293,7 +343,10 @@ public partial class SchedulingViewModel : ViewModelBase
 
     public bool ShowShutdownWakeWarning => DailyRunEnabled && WakeToRun && SelectedPowerAction.Action is PostQueuePowerAction.Shutdown;
 
-    public string PowerActionHint => SelectedPowerAction.Action switch
+    public string PowerActionHint => HintFor(SelectedPowerAction.Action);
+
+    /// <summary>What the action does on this PC, and whether it can.</summary>
+    internal string HintFor(PostQueuePowerAction action) => action switch
     {
         PostQueuePowerAction.Sleep when !_capabilities.CanSleep => Loc.Get("Sched_HintSleepUnavailable"),
         PostQueuePowerAction.Sleep when _capabilities.IsModernStandby => Loc.Get("Sched_HintModernStandby"),
@@ -383,6 +436,7 @@ public partial class SchedulingViewModel : ViewModelBase
             SelectedAutoRunOption = AutoRunOptions.FirstOrDefault(o => o.Mode == mode) ?? AutoRunOptions[0];
             WakeToRun = s.WakeToRun;
             RemoveSuccessfulQueueEntries = s.RemoveSuccessfulQueueEntries;
+            CloseGameAfterRun = s.CloseGameAfterRun;
             ParallelExecution = s.ActiveParallelEnvironments != QueueEnvironment.None;
             UpdateParallelEnvironments(SchedulingSettings.IsValidSelection(s.ParallelEnvironments)
                 ? s.ParallelEnvironments : QueueEnvironment.All);

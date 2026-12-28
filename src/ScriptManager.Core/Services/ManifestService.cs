@@ -195,6 +195,7 @@ public sealed class ManifestService
         copy.CompletionLogPattern = manifest.CompletionLogPattern;
         copy.FailureLogPattern = manifest.FailureLogPattern;
         copy.IsQueueRun = manifest.IsQueueRun;
+        copy.KeepGame = manifest.KeepGame;
         return copy;
     }
 
@@ -204,10 +205,14 @@ public sealed class ManifestService
     /// and <see cref="ScriptManifest.QueueCompletionPattern"/> / <see cref="ScriptManifest.QueueFailurePattern"/>
     /// in effect, or <paramref name="manifest"/> itself when it sets none of them.
     /// </summary>
+    /// <param name="okScriptTask">The task that will run; its failure is then recognised without a pattern of the project.</param>
+    /// <param name="headless">Whether that task runs without the window of its project.</param>
+    /// <param name="keepGame">Whether the game is to be open after the run.</param>
     public static ScriptManifest CreateQueueRunManifest(ScriptManifest manifest, string? march7thTaskId = null,
-        bool selectedOkScriptTask = false, string? march7thAccount = null)
+        bool selectedOkScriptTask = false, string? march7thAccount = null, OkScriptTask? okScriptTask = null, bool headless = true, bool keepGame = false)
     {
-        if (string.IsNullOrWhiteSpace(manifest.QueueExecutable) && manifest.QueueArguments is null &&
+        var ownFailure = manifest.IsOkScript && okScriptTask is not null ? OkScriptFailure.PatternFor(okScriptTask.Name) : null;
+        if (!keepGame && ownFailure is null && string.IsNullOrWhiteSpace(manifest.QueueExecutable) && manifest.QueueArguments is null &&
             string.IsNullOrWhiteSpace(manifest.QueueCompletionPattern) &&
             string.IsNullOrWhiteSpace(manifest.QueueFailurePattern) &&
             manifest.AppAdapter != ScriptAppAdapter.Maa)
@@ -215,10 +220,17 @@ public sealed class ManifestService
 
         var copy = Clone(manifest);
         copy.IsQueueRun = true;
+        copy.KeepGame = keepGame;
         if (!string.IsNullOrWhiteSpace(manifest.QueueCompletionPattern))
             copy.CompletionLogPattern = manifest.QueueCompletionPattern;
         if (!string.IsNullOrWhiteSpace(manifest.QueueFailurePattern))
             copy.FailureLogPattern = manifest.QueueFailurePattern;
+        if (ownFailure is not null)
+        {
+            // Without its window such a project ends by itself after a failure. With it, it would stay open.
+            if (string.IsNullOrWhiteSpace(copy.FailureLogPattern)) (copy.FailureLogPattern, copy.QueueWaitForExitOnFailure) = (ownFailure, headless);
+            else copy.FailureLogPattern = $"(?:{copy.FailureLogPattern})|(?:{ownFailure})";
+        }
         // An explicit ok-script task uses the original launcher and its own task arguments.
         if (selectedOkScriptTask) return copy;
         if (!string.IsNullOrWhiteSpace(manifest.QueueExecutable))
@@ -226,7 +238,9 @@ public sealed class ManifestService
             copy.Executable = manifest.QueueExecutable;
             copy.AlternateExecutables.Clear();
         }
-        if (manifest.QueueArguments is not null)
+        if (keepGame && manifest.QueueArgumentsKeepingGame is not null)
+            copy.Arguments = manifest.QueueArgumentsKeepingGame;
+        else if (manifest.QueueArguments is not null)
             copy.Arguments = manifest.QueueArguments;
         if (manifest.Id.Equals(March7thQueueArguments.ScriptId, StringComparison.OrdinalIgnoreCase))
         {

@@ -11,7 +11,7 @@ public static class InteractiveDesktop
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern bool GetUserObjectInformationW(nint handle, int index, [Out] char[] buffer, uint size, out uint needed);
 
-    private static bool IsDefaultInput()
+    internal static bool IsDefaultInput()
     {
         const uint ReadObjects = 1;
         var desktop = OpenInputDesktop(0, false, ReadObjects);

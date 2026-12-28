@@ -18,6 +18,10 @@ public sealed class QueueAttempt(DateTimeOffset startedAt, int targetCount)
         return item;
     }
 
+    /// <summary>As <see cref="Results"/>, for a queue entry in which a project may stand several times with different tasks.</summary>
+    public static IEnumerable<RunHistoryItem> ResultsByTask(IEnumerable<RunHistoryItem> items) =>
+        items.GroupBy(i => i.TaskName).SelectMany(Results);
+
     // Group only within a queue entry. Without an ID we cannot infer retry boundaries,
     // so keep the legacy rule that every recorded target of that project must succeed.
     public static IEnumerable<RunHistoryItem> Results(IEnumerable<RunHistoryItem> items)

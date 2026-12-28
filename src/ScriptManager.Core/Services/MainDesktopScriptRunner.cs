@@ -50,7 +50,7 @@ public sealed class MainDesktopScriptRunner : IScriptSessionRunner, IDisposable
         var args = launch.Arguments;
 
         var needsElevation = manifest.RequiresAdmin && !IsProcessElevated();
-        var active = new ActiveProcess(CancellationTokenSource.CreateLinkedTokenSource(cancellationToken));
+        var active = new ActiveProcess(CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)) { KeepGame = manifest.KeepGame };
         RunFrameRecorder? recorder = null;
 
         if (!_active.TryAdd(manifest.Id, active))
@@ -152,13 +152,13 @@ public sealed class MainDesktopScriptRunner : IScriptSessionRunner, IDisposable
                 recorder.Start();
             }
 
+            // Watch the run from the start: a script may close the game before it exits and leave
+            // the game's launcher open, which is then only known as the game from earlier snapshots.
+            var gameTracker = active.Tracker = new GameProcessTracker(manifest.GameWindow?.Process, workingDir);
+
             // One registration owns termination. A stop during startup is replayed here once
             // the process and its job are known, even if cancellation preceded registration.
             using var reg = active.Cts.Token.Register(() => TerminateActive(active, manifest.Id));
-
-            // Watch the run from the start: a script may close the game before it exits and leave
-            // the game's launcher open, which is then only known as the game from earlier snapshots.
-            var gameTracker = new GameProcessTracker(manifest.GameWindow?.Process, workingDir);
             using var watchCts = CancellationTokenSource.CreateLinkedTokenSource(active.Cts.Token);
             if (active.Job is { } watchedJob)
                 _ = gameTracker.Watch(watchedJob, watchCts.Token);
@@ -197,6 +197,12 @@ public sealed class MainDesktopScriptRunner : IScriptSessionRunner, IDisposable
             }
             catch (OperationCanceledException)
             {
+                if (active.EndScript() is { } ending)
+                {
+                    var kept = (await ending.ConfigureAwait(false)).Select(p => Path.GetFileName(p.ExecutablePath ?? $"PID {p.Id}")).Distinct().ToList();
+                    _logs.LogInfo(manifest.Id, kept.Count == 0 ? "已停止任务。" : $"已停止任务，以下游戏或后台服务进程保持运行：{string.Join("、", kept)}。", "运行器");
+                    return new ScriptRunResult(manifest.Id, -1, WasCancelled: true);
+                }
                 try { await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); } catch { }
                 _logs.LogInfo(manifest.Id, "已终止脚本及其整个进程树。", "运行器");
                 return new ScriptRunResult(manifest.Id, -1, WasCancelled: true);
@@ -231,6 +237,11 @@ public sealed class MainDesktopScriptRunner : IScriptSessionRunner, IDisposable
         return Task.CompletedTask;
     }
 
+    public void KeepGame(string scriptId)
+    {
+        if (_active.TryGetValue(scriptId, out var active)) active.KeepGame = true;
+    }
+
     public Task StopAllAsync(CancellationToken cancellationToken = default)
     {
         // A script id can be reused while a previous stop is unwinding.
@@ -249,6 +260,7 @@ public sealed class MainDesktopScriptRunner : IScriptSessionRunner, IDisposable
     {
         try
         {
+            if (active.EndScript() is not null) return; // Goes on by itself; the run waits for it.
             if (active.Job is { } job)
             {
                 job.Terminate(1);
@@ -303,10 +315,24 @@ public sealed class MainDesktopScriptRunner : IScriptSessionRunner, IDisposable
         public CancellationTokenSource Cts { get; }
         public Process? Process { get; set; }
         public IProcessJob? Job { get; set; }
+        public GameProcessTracker? Tracker { get; set; }
+
+        /// <summary>Set before the run is stopped: only the script is to end.</summary>
+        public volatile bool KeepGame;
+
+        private readonly Lock _gate = new();
+        private Task<IReadOnlyList<JobProcessInfo>>? _ending;
 
         public ActiveProcess(CancellationTokenSource cts)
         {
             Cts = cts;
+        }
+
+        /// <summary>Ends the script alone, once. Null when everything is to end, or the two cannot be told apart.</summary>
+        public Task<IReadOnlyList<JobProcessInfo>>? EndScript()
+        {
+            if (!KeepGame || Process is not { } process || Job is not { } job || Tracker is not { } tracker) return null;
+            lock (_gate) return _ending ??= Task.Run(() => job.TerminateScriptAsync(tracker, process.Id));
         }
 
         public void Cancel()

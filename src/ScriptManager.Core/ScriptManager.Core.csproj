@@ -12,4 +12,8 @@
     <PackageReference Include="SharpCompress" Version="0.50.12" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\okscript_settings.py" LogicalName="okscript_settings.py" />
+  </ItemGroup>
+
 </Project>

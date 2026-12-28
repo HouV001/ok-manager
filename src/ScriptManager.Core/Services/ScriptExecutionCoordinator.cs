@@ -23,6 +23,9 @@ public sealed class ScriptExecutionCoordinator
         _reportOptions = reportOptions;
     }
 
+    /// <summary>Raised from a background thread for every screenshot of a run: script id, time and file.</summary>
+    public event Action<string, DateTimeOffset, string>? FrameSaved;
+
     public bool IsRunning(string scriptId)
         => _runners.Values.Any(r => r.IsRunning(scriptId));
 
@@ -123,6 +126,7 @@ public sealed class ScriptExecutionCoordinator
         private readonly System.Text.RegularExpressions.Regex? _pattern;
         private readonly System.Text.RegularExpressions.Regex? _failurePattern;
         private readonly BetterGiOneDragonService.AttemptFailures? _attempts;
+        private readonly OkScriptFailure? _okScript;
         private int _matched;
         private string? _failureLine;
 
@@ -140,6 +144,7 @@ public sealed class ScriptExecutionCoordinator
             _failurePattern = failurePattern;
             if (manifest.Id == "bettergi" && failurePattern is not null && manifest.QueueWaitForExitOnFailure)
                 _attempts = new();
+            if (manifest.IsOkScript) _okScript = new();
             _logs.EntryLogged += OnEntry;
         }
 
@@ -147,7 +152,9 @@ public sealed class ScriptExecutionCoordinator
         public CancellationToken Token => _run.Token;
 
         /// <summary>Prefer a terminal failure over an unretried attempt error.</summary>
-        public string? FailureLine => Volatile.Read(ref _failureLine) ?? _attempts?.First;
+        public string? FailureLine => Volatile.Read(ref _failureLine) is { } line
+            ? OkScriptFailure.IsReportedBy(line) && _okScript?.Reason is { } reason ? reason : line
+            : _attempts?.First;
 
         public static CompletionWatcher? TryStart(ScriptManifest manifest, CancellationToken cancellationToken, LogHubService logs)
         {
@@ -182,6 +189,13 @@ public sealed class ScriptExecutionCoordinator
             catch (System.Text.RegularExpressions.RegexMatchTimeoutException) { return false; }
         }
 
+        /// <summary>The part of the line the pattern names <c>reason</c>, when it does: without time stamps and thread names.</summary>
+        private string ReasonIn(string line)
+        {
+            var reason = _failurePattern!.Match(line).Groups["reason"];
+            return (reason.Success ? reason.Value : line).Trim();
+        }
+
         private void OnEntry(LogEntry entry)
         {
             if ((Volatile.Read(ref _matched) == 1 && _manifest.QueueCompletionGraceSeconds <= 0) ||
@@ -189,13 +203,14 @@ public sealed class ScriptExecutionCoordinator
                 !string.Equals(entry.ScriptId, _manifest.Id, StringComparison.OrdinalIgnoreCase))
                 return;
 
+            _okScript?.Observe(entry);
             var failed = IsMatch(_failurePattern, entry.Message);
             if (_attempts?.Observe(entry.Message, failed) == true) return;
             if (failed)
             {
                 // Keep the first failure, including one reported during cleanup. Continue watching
                 // for the end marker even if a subtask failed earlier.
-                Interlocked.CompareExchange(ref _failureLine, entry.Message.Trim(), null);
+                Interlocked.CompareExchange(ref _failureLine, ReasonIn(entry.Message), null);
                 if (_manifest.QueueWaitForExitOnFailure) return;
             }
             else if (!IsMatch(_pattern, entry.Message)) return;
@@ -232,7 +247,9 @@ public sealed class ScriptExecutionCoordinator
             var launch = _paths.ResolveLaunch(manifest, argumentsOverride);
             var command = $"\"{launch.ExecutablePath}\" {launch.DisplayArguments}".TrimEnd();
             var dir = RunMonitor.NewReportDirectory(_paths, manifest.Id, DateTimeOffset.Now);
-            return new RunMonitor(manifest, mode, command, dir, options, _logs, _paths.ResolveInstallDirectory(manifest));
+            var monitor = new RunMonitor(manifest, mode, command, dir, options, _logs, _paths.ResolveInstallDirectory(manifest));
+            monitor.FrameSaved += (frame, path) => FrameSaved?.Invoke(manifest.Id, frame.Time, path);
+            return monitor;
         }
         catch (Exception ex)
         {
@@ -276,6 +293,12 @@ public sealed class ScriptExecutionCoordinator
                 await runner.StopAsync(scriptId, cancellationToken).ConfigureAwait(false);
             }
         }
+    }
+
+    /// <summary>Has to come before the run is stopped or cancelled; see <see cref="IScriptSessionRunner.KeepGame"/>.</summary>
+    public void KeepGame(string scriptId)
+    {
+        foreach (var runner in _runners.Values.Where(r => r.IsRunning(scriptId))) runner.KeepGame(scriptId);
     }
 
     public async Task StopAllAsync(CancellationToken cancellationToken = default)

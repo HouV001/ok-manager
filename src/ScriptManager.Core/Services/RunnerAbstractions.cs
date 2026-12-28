@@ -82,6 +82,54 @@ public static class ProcessJobExtensions
         }
     }
 
+    /// <summary>
+    /// Ends the script but not its game: every process of the job except those a script may leave running when it ends by
+    /// itself. Others can still appear while the first ones end, so it looks again until none is left. When that does not
+    /// work out, everything ends: a script that goes on after it was stopped would be worse than a closed game.
+    /// </summary>
+    /// <param name="root">The process the run began with. It is the script whatever it looks like.</param>
+    /// <param name="end">Ends one process; only tests have another way to do that.</param>
+    /// <returns>What goes on running.</returns>
+    public static async Task<IReadOnlyList<JobProcessInfo>> TerminateScriptAsync(
+        this IProcessJob job, GameProcessTracker tracker, int root, Action<int>? end = null)
+    {
+        try
+        {
+            for (var clock = Stopwatch.StartNew(); clock.Elapsed < TimeSpan.FromSeconds(5); await Task.Delay(100).ConfigureAwait(false))
+            {
+                var processes = job.GetProcesses();
+                var game = tracker.Observe(processes);
+                var background = BackgroundServiceProcesses.FindProcessIds(processes);
+                var script = processes.Where(p => p.Id == root || !game.Contains(p.Id) && !background.Contains(p.Id)).ToList();
+                if (script.Count == 0)
+                {
+                    job.KeepProcessesOnClose();
+                    return processes;
+                }
+                foreach (var process in script) (end ?? End)(process.Id);
+            }
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Windows does not say what belongs to the run.
+        }
+        job.Terminate(1);
+        return [];
+
+        static void End(int id)
+        {
+            try
+            {
+                using var process = Process.GetProcessById(id);
+                process.Kill();
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                // It ended by itself in between.
+            }
+        }
+    }
+
     private static bool IsConsoleHost(JobProcessInfo process)
         => string.Equals(Path.GetFileName(process.ExecutablePath), "conhost.exe", StringComparison.OrdinalIgnoreCase);
 
@@ -298,6 +346,11 @@ public sealed class GameProcessTracker
                         if (!string.IsNullOrEmpty(dir))
                             _knownGameDirs.Add(dir);
                     }
+
+                    // The game may never have started, with only its launcher left open.
+                    if (_knownGameDirs.Count == 0 && RememberedGamePath(_scriptDirectory) is { } remembered &&
+                        spec.Matches(Path.GetFileName(remembered), null) && Path.GetDirectoryName(remembered) is { Length: > 0 } gameDir)
+                        _knownGameDirs.Add(gameDir);
                 }
             }
 
@@ -315,6 +368,24 @@ public sealed class GameProcessTracker
             } while (added);
 
             return new HashSet<int>(_known);
+        }
+    }
+
+    /// <summary>Where the ok-script project in <paramref name="scriptDirectory"/> last saw its game.</summary>
+    private static string? RememberedGamePath(string? scriptDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(scriptDirectory)) return null;
+        try
+        {
+            var file = Path.Combine(scriptDirectory, "configs", "devices.json");
+            if (!File.Exists(file)) return null;
+            using var devices = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
+            return devices.RootElement.TryGetProperty("pc_full_path", out var path) && path.ValueKind == System.Text.Json.JsonValueKind.String
+                ? path.GetString() : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return null; // Being written right now, or not ok-script's.
         }
     }
 
@@ -511,6 +582,10 @@ public static class GameProcessTree
         if (!string.IsNullOrWhiteSpace(scriptDirectory) && IsInOrAboveDir(scriptDirectory, dir))
             return false;
 
+        // Python or a shell runs scripts, wherever it is installed.
+        if (Interpreters.Contains(Path.GetFileNameWithoutExtension(executablePath)))
+            return false;
+
         if (IsInOrAboveDir(dir, gameDir))
             return true;
 
@@ -518,11 +593,19 @@ public static class GameProcessTree
         // (e.g. D:\Neverness To Everness\NTELauncher\NTEGame.exe alongside Client\...\HTGame.exe).
         var trimmedDir = dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var parentDir = Path.GetDirectoryName(trimmedDir);
-        if (string.IsNullOrEmpty(parentDir) || IsDriveRoot(parentDir))
+        if (string.IsNullOrEmpty(parentDir) || IsDriveRoot(parentDir) || SharedFolders.Contains(parentDir))
             return false;
 
         return IsInOrAboveDir(parentDir, gameDir);
     }
+
+    private static readonly HashSet<string> Interpreters = new(StringComparer.OrdinalIgnoreCase) { "python", "pythonw", "py", "node", "cmd", "powershell", "pwsh" };
+
+    /// <summary>Programs that stand side by side here have nothing to do with each other.</summary>
+    private static readonly HashSet<string> SharedFolders = new(
+        new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ApplicationData }
+            .Select(Environment.GetFolderPath).Where(path => path.Length > 0).SelectMany(path => new[] { path, Path.Combine(path, "Programs") }),
+        StringComparer.OrdinalIgnoreCase);
 
     private static bool IsInOrAboveDir(string candidateAncestorDir, string targetDir)
     {
@@ -579,4 +662,9 @@ public interface IScriptSessionRunner
         RunCapture? capture = null);
     Task StopAsync(string scriptId, CancellationToken cancellationToken = default);
     Task StopAllAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// When this run is stopped from now on, only the script ends. Otherwise a game that the script has started ends with it.
+    /// </summary>
+    void KeepGame(string scriptId) { }
 }

@@ -16,7 +16,8 @@ public sealed record QueueTaskOption(OkScriptTask? Task, string Label, string? I
     public const string InstanceStatePrefix = "instance:";
     public static QueueTaskOption CreateRunProject() => new(null, Loc.Get("Scripts_DefaultWorkflow"));
     public static QueueTaskOption CreateDefaultInstance() => new(null, Loc.Get("Scripts_QueueDefaultInstance"));
-    public static QueueTaskOption CreateInstance(string name) => new(null, name, name);
+    public static QueueTaskOption CreateInstance(string name) =>
+        new(null, BetterGiOneDragonService.GroupName(name) is { } group ? Loc.Format("Scripts_ScriptGroup", group) : name, name);
 
     public string StateValue => MissingValue ?? Task?.ClassName ?? March7thTaskId ??
         (Instance is null ? string.Empty : InstanceStatePrefix + Instance);
@@ -314,6 +315,9 @@ public partial class ScriptItemViewModel : ViewModelBase
     }
 
     public string CardTitle => CardName.Title;
+
+    /// <summary>The game in the project's name; null when the name does not say.</summary>
+    public string? GameName => CardName.Game;
     public string CardSubtitle => !IsInstalled && !IsBusy ? StatusBadgeText
         : IsLoadingMarch7thTasks ? Loc.Get("Scripts_LoadingTasks")
         : StatusMessage == Loc.Get("Common_Ready") ? CardName.Game ?? StatusMessage : StatusMessage;
@@ -704,8 +708,17 @@ public partial class ScriptItemViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(StatusBadgeText))]
     private ScriptRunState _runState = ScriptRunState.Idle;
 
+    /// <summary>When the current run started; null while the project is not running.</summary>
+    public DateTimeOffset? RunningSince { get; private set; }
+
+    /// <summary>The task of the current run, which may be another one than the card has chosen.</summary>
+    public string? RunningTask { get; set; }
+
     partial void OnRunStateChanged(ScriptRunState oldValue, ScriptRunState newValue)
     {
+        RunningSince = newValue == ScriptRunState.Running ? DateTimeOffset.Now
+            : newValue == ScriptRunState.Stopping ? RunningSince : null;
+        if (RunningSince is null) RunningTask = null;
         // Instances/profiles are made in the launcher itself (e.g. after 打开): list them again once it stops running.
         if (oldValue == ScriptRunState.Running && newValue != ScriptRunState.Running &&
             IsInstalled && !HasOneTimeTasks &&
@@ -1059,7 +1072,7 @@ public partial class ScriptItemViewModel : ViewModelBase
             ? MaaInstanceService.SupportsInstances(Manifest)
                 ? MaaInstanceService.LoadInstanceNames(InstallDirectory)
                 : BetterGiOneDragonService.SupportsProfiles(Manifest)
-                    ? BetterGiOneDragonService.LoadProfileNames(InstallDirectory)
+                    ? [.. BetterGiOneDragonService.LoadProfileNames(InstallDirectory), .. BetterGiOneDragonService.LoadGroups(InstallDirectory)]
                     : Array.Empty<string>()
             : Array.Empty<string>();
         OnPropertyChanged(nameof(OneTimeTasks));

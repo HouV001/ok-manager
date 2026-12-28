@@ -251,6 +251,16 @@ public sealed class ScriptManifest
     /// <summary>Arguments for the queue run; when null the queue uses <see cref="Arguments"/>.</summary>
     public string? QueueArguments { get; set; }
 
+    /// <summary>
+    /// As <see cref="QueueArguments"/>, for a run after which the game stays open: the next task plays it, too, or the user wants
+    /// to go on playing. Null when the project offers no such choice; its game is then treated as it always was.
+    /// </summary>
+    public string? QueueArgumentsKeepingGame { get; set; }
+
+    /// <summary>This run leaves its game open, even when the script has to be ended from outside.</summary>
+    [JsonIgnore]
+    public bool KeepGame { get; set; }
+
     /// <summary>Per-run M7A selection. Null retains automatic rotation detection.</summary>
     [JsonIgnore]
     public string? March7thAccount { get; set; }
@@ -282,6 +292,7 @@ public sealed class ScriptManifest
     /// Optional regular expression for a queue run's output saying the program will not do any work, such as
     /// MXU's 「任务启动失败: 没有启用的任务」 (#56): MXU then stays open instead of quitting, and the queue
     /// would wait on it forever. When a line matches, the queue stops the program and counts the run as failed.
+    /// A group named <c>reason</c> picks the part of the line to show; otherwise the whole line is shown.
     /// </summary>
     public string? QueueFailurePattern { get; set; }
 

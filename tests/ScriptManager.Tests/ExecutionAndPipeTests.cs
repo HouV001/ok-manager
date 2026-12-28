@@ -86,15 +86,24 @@ public sealed class ExecutionAndPipeTests : IDisposable
     }
 
     [Fact]
-    public async Task ChildSessionPipeHost_CommunicatesWithRealAgentProcess()
+    public async Task ARunThatLeavesItsGameOpenDoesSoEvenWhenItIsEndedFromOutside()
     {
-        var paths = new AppPaths(_tempRoot);
-        using var logs = new LogHubService(paths);
-        using var pipeHost = new ChildSessionPipeHost(logs);
+        using var logs = new LogHubService(new AppPaths(_tempRoot));
+        using var runner = new MainDesktopScriptRunner(new AppPaths(_tempRoot), logs, new Win32ProcessJobFactory());
+        await using var play = new PretendGame(_tempRoot);
+        play.Manifest.KeepGame = true;
 
-        var pipeName = "OKManager.TestPipe." + Guid.NewGuid().ToString("N");
-        pipeHost.StartListening(pipeName);
+        using var completed = new CancellationTokenSource(); // As when the log says that the work is done.
+        var run = runner.RunAsync(play.Manifest, cancellationToken: completed.Token);
+        await play.IsRunningAsync();
+        await completed.CancelAsync();
 
+        Assert.True((await run.WaitAsync(TimeSpan.FromSeconds(10))).WasCancelled);
+        await play.HasStoppedAsync(keptGame: true);
+    }
+
+    private static string FindAgent()
+    {
         // Locate built ScriptManager.Agent.exe
         var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
         // The agent targets a Windows 10 SDK framework (for Windows.Graphics.Capture); prefer the configuration
@@ -110,6 +119,20 @@ public sealed class ExecutionAndPipeTests : IDisposable
             agentExe = Path.Combine(repoRoot, "src", "ScriptManager.Agent", "bin", otherConfiguration, agentFramework, "ScriptManager.Agent.exe");
         }
         Assert.True(File.Exists(agentExe), $"Expected built agent at {agentExe}");
+        return agentExe;
+    }
+
+    [Fact]
+    public async Task ChildSessionPipeHost_CommunicatesWithRealAgentProcess()
+    {
+        var paths = new AppPaths(_tempRoot);
+        using var logs = new LogHubService(paths);
+        using var pipeHost = new ChildSessionPipeHost(logs);
+
+        var pipeName = "OKManager.TestPipe." + Guid.NewGuid().ToString("N");
+        pipeHost.StartListening(pipeName);
+
+        var agentExe = FindAgent();
 
         // stdout and stderr handlers can publish concurrently.
         var captured = new System.Collections.Concurrent.ConcurrentQueue<LogEntry>();
@@ -157,6 +180,105 @@ public sealed class ExecutionAndPipeTests : IDisposable
             {
                 agentProc.Kill(entireProcessTree: true);
             }
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MainDesktopRunner_StopsTheTaskWithOrWithoutItsGame(bool keepGame)
+    {
+        var paths = new AppPaths(_tempRoot);
+        using var logs = new LogHubService(paths);
+        using var runner = new MainDesktopScriptRunner(paths, logs, new Win32ProcessJobFactory());
+        await using var play = new PretendGame(_tempRoot);
+
+        var run = runner.RunAsync(play.Manifest);
+        await play.IsRunningAsync();
+        if (keepGame) runner.KeepGame(play.Manifest.Id);
+        await runner.StopAsync(play.Manifest.Id);
+
+        var result = await run.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(result.WasCancelled);
+        await play.HasStoppedAsync(keepGame);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task Agent_StopsTheTaskWithOrWithoutItsGame(bool keepGame, bool all)
+    {
+        using var logs = new LogHubService(new AppPaths(_tempRoot));
+        using var pipeHost = new ChildSessionPipeHost(logs);
+        var pipeName = "OKManager.TestPipe." + Guid.NewGuid().ToString("N");
+        pipeHost.StartListening(pipeName);
+        using var agent = Process.Start(new ProcessStartInfo(FindAgent(), $"--pipe \"{pipeName}\"") { UseShellExecute = false, CreateNoWindow = true })!;
+        await using var play = new PretendGame(_tempRoot);
+        try
+        {
+            Assert.True(await pipeHost.WaitForAgentAsync(TimeSpan.FromSeconds(10)));
+            var run = pipeHost.RunScriptAsync(play.Manifest, play.Manifest.Executable, play.Manifest.Arguments, _tempRoot);
+            await play.IsRunningAsync();
+            if (keepGame) pipeHost.KeepGame(play.Manifest.Id);
+            await (all ? pipeHost.StopAllScriptsAsync() : pipeHost.StopScriptAsync(play.Manifest.Id));
+
+            Assert.True((await run.WaitAsync(TimeSpan.FromSeconds(10))).WasCancelled);
+            await play.HasStoppedAsync(keepGame);
+            await pipeHost.ShutdownAgentAsync();
+            await agent.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            if (!agent.HasExited) agent.Kill(entireProcessTree: true);
+        }
+    }
+
+    /// <summary>A script that starts a game and a helper of its own, all without a window. Both are copies of cmd.exe under names nobody else has.</summary>
+    private sealed class PretendGame : IAsyncDisposable
+    {
+        private readonly string _game = "Game" + Guid.NewGuid().ToString("N"), _helper = "Helper" + Guid.NewGuid().ToString("N");
+        public ScriptManifest Manifest { get; }
+
+        public PretendGame(string root)
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(root, "game", "client")).FullName;
+            root = Directory.CreateDirectory(Path.Combine(root, "script", "bin")).FullName;
+            var cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+            File.Copy(cmd, Path.Combine(folder, _game + ".exe"));
+            File.Copy(cmd, Path.Combine(root, _helper + ".exe"));
+            string Start(string exe) => $"Start-Process '{exe}' -ArgumentList '/c ping -n 60 127.0.0.1' -WindowStyle Hidden";
+            Manifest = new ScriptManifest
+            {
+                Id = "plays", Name = "Plays", InstallDirectory = root,
+                Executable = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+                Arguments = $"-NoProfile -Command \"{Start(Path.Combine(folder, _game + ".exe"))}; {Start(Path.Combine(root, _helper + ".exe"))}; Start-Sleep 60\"",
+                GameWindow = new GameWindowSpec { Process = _game + ".exe" }
+            };
+        }
+
+        private static bool Runs(string name) => Process.GetProcessesByName(name).Length > 0;
+
+        private static async Task Until(Func<bool> happened)
+        {
+            for (var clock = Stopwatch.StartNew(); !happened(); await Task.Delay(50)) Assert.True(clock.Elapsed < TimeSpan.FromSeconds(20));
+        }
+
+        public Task IsRunningAsync() => Until(() => Runs(_game) && Runs(_helper));
+
+        public async Task HasStoppedAsync(bool keptGame)
+        {
+            await Until(() => !Runs(_helper));
+            if (!keptGame) await Until(() => !Runs(_game));
+            await Task.Delay(300);
+            Assert.Equal(keptGame, Runs(_game));
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            foreach (var process in Process.GetProcessesByName(_game).Concat(Process.GetProcessesByName(_helper))) process.Kill(entireProcessTree: true);
+            await Until(() => !Runs(_game) && !Runs(_helper));
         }
     }
 

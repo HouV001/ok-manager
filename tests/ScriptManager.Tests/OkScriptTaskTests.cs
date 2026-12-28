@@ -119,6 +119,26 @@ public sealed class OkScriptTaskTests : IDisposable
         return ms.ToArray();
     }
 
+    // OK-WW lists a task only until its codes expire, which moves every task after it.
+    [Fact]
+    public void TasksBehindAConditionAreCalledByName()
+    {
+        var tasks = OkScriptTaskService.ParseOnetimeTasks("""
+            config = {
+                'onetime_tasks': [  # tasks to execute
+                    ["src.task.DailyTask", "DailyTask"],
+                    # Listed only until the hard-coded codes expire.
+                    *([["src.task.RedeemCodeTask", "RedeemCodeTask"]] if codes_active() else []),
+                    ["src.task.FarmEchoTask", "FarmEchoTask"],
+                    *EXTRA_TASKS,
+                    ["src.task.GardenTask", "GardenTask"],
+                ], 'trigger_tasks': [["src.task.AutoCombatTask", "AutoCombatTask"]],
+            }
+            """);
+        Assert.Equal(["DailyTask", "FarmEchoTask", "GardenTask"], tasks.Select(t => t.ClassName));
+        Assert.Equal(["-t 1 -e --headless", "-t FarmEchoTask -e --headless", "-t GardenTask -e --headless"], tasks.Select(t => OkScriptTaskService.BuildTaskArguments(t)));
+    }
+
     [Fact]
     public void Parse_NoOnetimeTasks_ReturnsEmpty()
     {
@@ -130,6 +150,7 @@ public sealed class OkScriptTaskTests : IDisposable
     {
         var task = new OkScriptTask(2, "src.tasks.DailyTask", "DailyTask");
         Assert.Equal("-t 2 -e --headless", OkScriptTaskService.AppendTaskArguments("", task));
+        Assert.Equal("-t FarmTask -e", OkScriptTaskService.AppendTaskArguments("", task with { ClassName = "FarmTask", ByName = true }, headless: false));
         Assert.Equal("-X utf8 -u \"main.py\" -t 2 -e --headless", OkScriptTaskService.AppendTaskArguments("-X utf8 -u \"main.py\"", task));
         Assert.Equal("-t 2 -e --headless -r 1920x1080", OkScriptTaskService.AppendTaskArguments(null, task, new GameResolution(1920, 1080)));
         Assert.Equal("-t 2 -e", OkScriptTaskService.AppendTaskArguments("", task, headless: false));

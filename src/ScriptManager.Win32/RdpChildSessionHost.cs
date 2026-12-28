@@ -593,6 +593,12 @@ public sealed class RdpChildSessionHost : IDisposable
     public static bool ShouldRejectBlankPassword(string? password, bool blankPasswordRemoteLogonBlocked)
         => string.IsNullOrEmpty(password) && blankPasswordRemoteLogonBlocked;
 
+    /// <summary>
+    /// True when a child session can sign in by itself. Otherwise Windows asks for the password on this PC, which
+    /// nobody may be there to type when a run is started from a phone.
+    /// </summary>
+    public static bool HasSavedLoopbackCredential() => TryReadSavedLoopbackCredential(out _, out _, out _);
+
     private static bool TryReadSavedLoopbackCredential(out string userName, out string password, out string matchedTarget)
     {
         foreach (var target in SavedLoopbackCredentialTargets)

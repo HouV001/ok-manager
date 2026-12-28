@@ -106,6 +106,9 @@ public sealed class AgentMessage
     public string? Message { get; set; }
     public int ExitCode { get; set; }
     public bool WasCancelled { get; set; }
+
+    /// <summary>StopScript and StopAll: only the scripts end; games they have started go on.</summary>
+    public bool KeepGame { get; set; }
     public int AgentPid { get; set; }
     public uint SessionId { get; set; }
     public bool IsElevated { get; set; }

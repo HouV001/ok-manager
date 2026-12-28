@@ -130,6 +130,8 @@ public sealed class AppState : IJsonOnDeserialized
     {
         Scheduling ??= new SchedulingSettings();
         Scheduling.Times ??= [];
+        PhoneAccess ??= new PhoneAccessSettings();
+        PhoneAccess.Phones ??= [];
         if (Scheduling.Times.Any(t => t.ActiveTimeOfDay.HasValue))
             QueueAutoRunMode = QueueAutoRunMode.Never;
     }
@@ -225,6 +227,9 @@ public sealed class AppState : IJsonOnDeserialized
     /// <summary>Push channels and when to notify after runs.</summary>
     public NotificationSettings Notification { get; set; } = new();
 
+    /// <summary>Phones that may see and control this PC.</summary>
+    public PhoneAccessSettings PhoneAccess { get; set; } = new();
+
     public void CopyFrom(AppState source)
     {
         ThemePreference = source.ThemePreference;
@@ -261,6 +266,7 @@ public sealed class AppState : IJsonOnDeserialized
         UpdateProxyAddress = source.UpdateProxyAddress;
         AutoHideEmulatorWindow = source.AutoHideEmulatorWindow;
         Notification = source.Notification?.Clone() ?? new NotificationSettings();
+        PhoneAccess = source.PhoneAccess ?? new PhoneAccessSettings();
 
         Scripts.Clear();
         foreach (var kv in source.Scripts)

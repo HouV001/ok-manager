@@ -151,6 +151,7 @@
                                                         <ToggleSwitch OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" IsChecked="{Binding Enabled}"
                                                                       AutomationProperties.Name="{Binding [Sched_EnableTime], Source={x:Static loc:Loc.Instance}}"/>
                                                         <TimePicker SelectedTime="{Binding Time}" ClockIdentifier="24HourClock" MinuteIncrement="1" MinWidth="0" Width="124"/>
+                                                        <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding DaysLabel}" IsVisible="{Binding DaysLabel, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                                                         <Button Content="×" Command="{Binding RemoveCommand}" ToolTip.Tip="{Binding [Sched_RemoveTime], Source={x:Static loc:Loc.Instance}}"/>
                                                     </StackPanel>
                                                 </DataTemplate>
@@ -169,6 +170,7 @@
                                                                     <TimePicker SelectedTime="{Binding Time}" ClockIdentifier="24HourClock" MinuteIncrement="1" MinWidth="0" Width="124"/>
                                                                     <ToggleSwitch OnContent="" OffContent="" MinWidth="0" HorizontalAlignment="Center" IsChecked="{Binding Enabled}"
                                                                                   AutomationProperties.Name="{Binding [Sched_EnableTime], Source={x:Static loc:Loc.Instance}}"/>
+                                                                    <TextBlock Classes="muted" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding DaysLabel}" IsVisible="{Binding DaysLabel, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                                                                 </StackPanel>
                                                                 <StackPanel IsVisible="{Binding !IsClock}" Spacing="6" HorizontalAlignment="Center">
                                                                     <TextBlock FontWeight="SemiBold" Text="{Binding StepLabel}" HorizontalAlignment="Center"/>
@@ -317,6 +319,9 @@
                     </Grid>
                     <CheckBox Content="{Binding [Sched_RemoveSuccessful], Source={x:Static loc:Loc.Instance}}"
                               IsChecked="{Binding RemoveSuccessfulQueueEntries, Mode=TwoWay}" />
+                    <CheckBox IsChecked="{Binding CloseGameAfterRun, Mode=TwoWay}">
+                        <TextBlock Text="{Binding [Sched_CloseGame], Source={x:Static loc:Loc.Instance}}" TextWrapping="Wrap" />
+                    </CheckBox>
                     <StackPanel Spacing="6" IsVisible="{Binding ParallelExecution}">
                         <WrapPanel>
                             <CheckBox Margin="0,0,20,0" Content="{Binding [Common_MainDesktop], Source={x:Static loc:Loc.Instance}}"

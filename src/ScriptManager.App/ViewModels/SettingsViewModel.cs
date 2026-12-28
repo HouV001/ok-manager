@@ -57,6 +57,9 @@ public partial class SettingsViewModel : ViewModelBase
         Reload();
     }
 
+    /// <summary>The card about paired phones; set by the main view model.</summary>
+    public PhoneAccessViewModel? PhoneAccess { get; internal set; }
+
     [ObservableProperty] private bool _proxyEnabled;
     [ObservableProperty] private string _proxyAddress = UpdateProxy.DefaultAddress;
     [ObservableProperty] private string _proxyStatus = string.Empty;

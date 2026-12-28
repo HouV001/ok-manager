@@ -12,6 +12,12 @@ public sealed record OkScriptTask(int Index, string Module, string ClassName)
     /// <summary>Translations of <see cref="Name"/> from the project's gettext catalogs, keyed by locale (zh_CN, en_US...).</summary>
     public IReadOnlyDictionary<string, string>? NameTranslations { get; init; }
 
+    /// <summary>How to run the task, for projects that do not follow ok-script's <c>-t index -e</c>; null for all others.</summary>
+    public string? Arguments { get; init; }
+
+    /// <summary>Its place in the list is only known while the project runs, so <c>-t</c> takes the class name instead.</summary>
+    public bool ByName { get; init; }
+
     /// <summary>The name to show for <paramref name="language"/>: translated, else the task's own name, else the class name.</summary>
     public string DisplayName(Localization.AppLanguage language)
     {
@@ -93,16 +99,19 @@ public static partial class OkScriptTaskService
     /// Inside a Child Session, <paramref name="headless"/> should be false: the Child Session desktop is already
     /// isolated, and ok-script's <c>--headless</c> mode can deadlock before <c>LauncherTask</c> starts when no
     /// game window exists yet in the session.
+    /// <c>-e</c> closes the game as well. With <paramref name="keepGame"/> it is left out: without a window the program ends
+    /// together with its task all the same (ok-script's <c>wait_task</c>). With a window it would stay open, so there it is needed.
     /// </summary>
-    public static string BuildTaskArguments(OkScriptTask task, GameResolution? resize = null, bool headless = true)
+    public static string BuildTaskArguments(OkScriptTask task, GameResolution? resize = null, bool headless = true, bool keepGame = false)
     {
-        var args = headless ? $"-t {task.Index} -e --headless" : $"-t {task.Index} -e";
+        var which = task.ByName ? task.ClassName : task.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var args = task.Arguments ?? (!headless ? $"-t {which} -e" : keepGame ? $"-t {which} --headless" : $"-t {which} -e --headless");
         return resize is null ? args : $"{args} -r {resize}";
     }
 
-    public static string AppendTaskArguments(string? baseArguments, OkScriptTask task, GameResolution? resize = null, bool headless = true)
+    public static string AppendTaskArguments(string? baseArguments, OkScriptTask task, GameResolution? resize = null, bool headless = true, bool keepGame = false)
     {
-        var extra = BuildTaskArguments(task, resize, headless);
+        var extra = BuildTaskArguments(task, resize, headless, keepGame);
         return string.IsNullOrWhiteSpace(baseArguments) ? extra : $"{baseArguments.TrimEnd()} {extra}";
     }
 
@@ -131,6 +140,12 @@ public static partial class OkScriptTaskService
 
         return null;
     }
+
+    /// <summary>The folder an ok-script project runs in: that of its main script, with its <c>configs</c>.</summary>
+    public static string? FindProjectRoot(string installDirectory) =>
+        FindConfigFile(installDirectory) is { } config && Path.GetDirectoryName(config) is { } folder
+            ? Path.GetFileName(folder).Equals("src", StringComparison.OrdinalIgnoreCase) ? Path.GetDirectoryName(folder) : folder
+            : null;
 
     private static bool HasOnetimeTasks(string path)
     {
@@ -205,7 +220,8 @@ public static partial class OkScriptTaskService
 
         try
         {
-            return OkScriptTaskNames.Attach(ParseOnetimeTasks(File.ReadAllText(config)), config);
+            var tasks = ParseOnetimeTasks(File.ReadAllText(config));
+            return OkScriptTaskNames.Attach(tasks.Count > 0 ? tasks : OkScriptTaskRegistry.Load(config), config);
         }
         catch (IOException)
         {
@@ -219,7 +235,8 @@ public static partial class OkScriptTaskService
 
     /// <summary>
     /// Parses the <c>"onetime_tasks": [ ["module", "Class"], ... ]</c> entry of config.py.
-    /// Commented-out entries are skipped, so indices match the list ok-script builds.
+    /// Commented-out entries are skipped, so indices match the list ok-script builds. An entry that is only there under a
+    /// condition (<c>*([[...]] if codes_active() else [])</c>) is left out, and what follows it is called by name.
     /// </summary>
     public static IReadOnlyList<OkScriptTask> ParseOnetimeTasks(string configText)
     {
@@ -232,11 +249,39 @@ public static partial class OkScriptTaskService
             return Array.Empty<OkScriptTask>();
 
         var tasks = new List<OkScriptTask>();
-        foreach (Match m in TaskEntry().Matches(StripComments(body)))
+        var list = StripComments(body);
+        // What is unpacked into the list, *([...] if ... else []) or *NAMES, leaves open how many tasks stand there.
+        var unpacked = Unpacked().Matches(list)
+            .Select(m => (Start: m.Index, End: m.Value[^1] is '(' or '[' ? EndOf(list, m.Index + m.Length - 1) : m.Index + m.Length)).ToList();
+        foreach (Match m in TaskEntry().Matches(list))
         {
-            tasks.Add(new OkScriptTask(tasks.Count + 1, m.Groups["module"].Value, m.Groups["cls"].Value));
+            if (unpacked.Any(u => u.Start < m.Index && m.Index < u.End)) continue;
+            tasks.Add(new OkScriptTask(tasks.Count + 1, m.Groups["module"].Value, m.Groups["cls"].Value)
+            {
+                ByName = unpacked.Any(u => u.Start < m.Index)
+            });
         }
         return tasks;
+    }
+
+    /// <summary>Behind the bracket that closes the one at <paramref name="open"/>.</summary>
+    private static int EndOf(string text, int open)
+    {
+        var depth = 0;
+        char? quote = null;
+        for (var i = open; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (quote is not null)
+            {
+                if (c == '\\') i++;
+                else if (c == quote) quote = null;
+            }
+            else if (c is '"' or '\'') quote = c;
+            else if (c is '(' or '[') depth++;
+            else if (c is ')' or ']' && --depth == 0) return i + 1;
+        }
+        return text.Length;
     }
 
     /// <summary>Text between the '[' at <paramref name="openIndex"/> and its matching ']', or null.</summary>
@@ -303,6 +348,9 @@ public static partial class OkScriptTaskService
 
     [GeneratedRegex(@"[""']onetime_tasks[""']\s*:\s*\[")]
     private static partial Regex OnetimeTasksKey();
+
+    [GeneratedRegex(@"\*\s*[(\[]?")]
+    private static partial Regex Unpacked();
 
     [GeneratedRegex(@"[\[(]\s*[""'](?<module>[^""']+)[""']\s*,\s*[""'](?<cls>[^""']+)[""']")]
     private static partial Regex TaskEntry();

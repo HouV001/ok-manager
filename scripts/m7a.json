@@ -41,6 +41,7 @@
   "arguments": "",
   "queueExecutable": "March7th Assistant.exe",
   "queueArguments": "main --non-interactive --after-finish Exit",
+  "queueArgumentsKeepingGame": "main --non-interactive --after-finish None",
   "workingDirectory": "",
   "outputEncoding": "utf-8",
   "gameWindow": {

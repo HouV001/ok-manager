@@ -109,6 +109,38 @@ public sealed partial class GameDiscoveryService
         ScanRegistryValueNamesForExecutables(MuiCachePath, wanted, found, stripMuiSuffix: true);
     }
 
+    /// <summary>
+    /// Where a game is installed, as Windows remembers it from the last time it ran; null when it has not run here yet.
+    /// </summary>
+    /// <param name="process">Its process name, with or without <c>.exe</c>.</param>
+    public static string? FindGamePath(string process)
+    {
+        if (GameWindowSpec.NormalizeProcessOrNull(process) is not { } wanted || !OperatingSystem.IsWindows()) return null;
+        // After a move, or with two installs, the one that was updated last.
+        return RememberedPrograms(MuiCachePath, stripMuiSuffix: true)
+            .Concat(RememberedPrograms(AppCompatStorePath, stripMuiSuffix: false))
+            .Concat(RememberedPrograms(DirectXUserGpuPath, stripMuiSuffix: false))
+            .Where(path => string.Equals(GameWindowSpec.NormalizeProcess(path), wanted, StringComparison.OrdinalIgnoreCase) && File.Exists(path))
+            .MaxBy(File.GetLastWriteTimeUtc);
+    }
+
+    /// <summary>The programs this key remembers in the names of its values.</summary>
+    [SupportedOSPlatform("windows")]
+    private static List<string> RememberedPrograms(string subKeyPath, bool stripMuiSuffix)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(subKeyPath);
+            return (key?.GetValueNames() ?? [])
+                .Select(name => stripMuiSuffix && name.IndexOf(".exe.", StringComparison.OrdinalIgnoreCase) is > 0 and var end ? name[..(end + 4)] : name)
+                .Where(name => name.Length >= 4 && name[1] == ':' && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return [];
+        }
+    }
+
     [SupportedOSPlatform("windows")]
     private static void ScanRegistryValueNamesForExecutables(
         string subKeyPath,

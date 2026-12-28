@@ -384,4 +384,26 @@ public sealed class RunHistoryStoreTests : IDisposable
     {
         try { Directory.Delete(_tempRoot, recursive: true); } catch { }
     }
+
+    [Fact]
+    public void TheNewestResultOfEachTaskOfTheDayCounts()
+    {
+        var day = new DateTimeOffset(2026, 12, 27, 9, 0, 0, TimeSpan.Zero);
+        RunHistoryEntry Run(double hours, bool queue, params (string Id, string? Task, RunHistoryItemStatus Status)[] items) => new()
+        {
+            IsQueueRun = queue, StartedAt = day.AddHours(hours),
+            Items = items.Select(i => new RunHistoryItem
+            {
+                ScriptId = i.Id, TaskName = i.Task, Status = i.Status, StartedAt = day.AddHours(hours), EndedAt = day.AddHours(hours + .1)
+            }).ToList()
+        };
+        const RunHistoryItemStatus good = RunHistoryItemStatus.Succeeded, bad = RunHistoryItemStatus.Failed;
+
+        var latest = DailyResetSchedule.GetLatestItemPerTaskForDay(
+            [Run(0, true, ("okww", "DailyTask", bad), ("okww", "Weekly", good), ("maa", null, good)), Run(2, false, ("OKWW", "DailyTask", good)), Run(-48, true, ("okww", "Old", good))],
+            DailyResetSchedule.GetLogicalDate(day, 0), 0);
+
+        Assert.Equal([("maa", null, good), ("okww", "DailyTask", good), ("okww", "Weekly", good)],
+            latest.Select(l => (l.Key.ScriptId, l.Key.TaskName, l.Value.Status)).OrderBy(l => l.ScriptId).ThenBy(l => l.TaskName));
+    }
 }

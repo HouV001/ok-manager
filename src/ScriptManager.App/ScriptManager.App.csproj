@@ -21,6 +21,22 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Serves paired phones (Services/Phone/PhoneServer.cs). -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <!-- The phone app is a project of its own (docs/phone.md), in a folder beside this one. -->
+    <OkMobileDir Condition="'$(OkMobileDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\ok-mobile'))</OkMobileDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Offered for download to phones that open the PC's address. -->
+    <Content Include="$(OkMobileDir)\dist\ok-mobile.apk" Link="phone\ok-mobile.apk" Condition="Exists('$(OkMobileDir)\dist\ok-mobile.apk')" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(OkMobileDir)\web\icons\app-192.png" Link="phone\icon.png" Condition="Exists('$(OkMobileDir)\web\icons\app-192.png')" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.0" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
     <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.0" />

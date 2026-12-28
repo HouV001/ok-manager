@@ -64,6 +64,11 @@ public sealed partial class PlanRowViewModel : ViewModelBase
         .GroupBy(key => key, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)
         ? Loc.Get("Plan_Shared") : Loc.Get("Plan_Parallel");
     public bool Empty => Tasks.Projects.Count == 0;
+
+    /// <summary>The days this time applies to, when a phone has limited it to some; null for every day.</summary>
+    public string? DaysLabel => Clock is { Days: { Count: < 7 } days }
+        ? string.Join(" ", days.OrderBy(d => ((int)d + 6) % 7).Select(d =>
+            System.Globalization.CultureInfo.GetCultureInfo(Loc.CurrentLanguage.ToCode()).DateTimeFormat.GetAbbreviatedDayName(d))) : null;
     public string StepLabel => Loc.Format("Plan_Step", _owner.Steps.IndexOf(this) + 1);
     public bool First => IsClock || _owner.Steps.IndexOf(this) == 0;
     public bool Last => _owner.Steps.IndexOf(this) == _owner.Steps.Count - 1;

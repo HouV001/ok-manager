@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ScriptManager.App.ViewModels"
+             xmlns:loc="using:ScriptManager.Core.Localization"
+             x:Class="ScriptManager.App.Views.PhoneAccessView"
+             x:DataType="vm:PhoneAccessViewModel">
+
+    <Border Classes="card">
+        <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding [Phone_Title], Source={x:Static loc:Loc.Instance}}" Classes="section-title" />
+                    <TextBlock Text="{Binding [Phone_Desc], Source={x:Static loc:Loc.Instance}}" Classes="muted" TextWrapping="Wrap" />
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center"
+                              AutomationProperties.Name="{Binding [Phone_Title], Source={x:Static loc:Loc.Instance}}"
+                              IsChecked="{Binding Enabled}" />
+            </Grid>
+
+            <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap"
+                       IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+            <StackPanel Spacing="12" IsVisible="{Binding IsListening}">
+                <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="20" RowSpacing="4">
+                    <TextBlock Text="{Binding [Phone_Address], Source={x:Static loc:Loc.Instance}}" Classes="muted" VerticalAlignment="Center" />
+                    <SelectableTextBlock Grid.Column="1" Text="{Binding Address}" FontSize="22" FontWeight="SemiBold" />
+                    <TextBlock Grid.Row="1" Text="{Binding [Phone_Code], Source={x:Static loc:Loc.Instance}}" Classes="muted"
+                               VerticalAlignment="Center" IsVisible="{Binding HasCode}" />
+                    <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Code}" FontSize="22" FontWeight="SemiBold"
+                                         IsVisible="{Binding HasCode}" />
+                </Grid>
+                <TextBlock Text="{Binding CodeHint}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasCode}" />
+                <TextBlock Text="{Binding InstallHint}" Classes="muted" TextWrapping="Wrap" />
+                <Button Content="{Binding AddPhoneText}" Command="{Binding AddPhoneCommand}" />
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{Binding Phones}" IsVisible="{Binding HasPhones}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PairedPhoneItem">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,4">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding AddedText}" Classes="muted" />
+                            </StackPanel>
+                            <Button Grid.Column="1" VerticalAlignment="Center"
+                                    Content="{Binding [Custom_Remove], Source={x:Static loc:Loc.Instance}}"
+                                    Command="{Binding $parent[UserControl].((vm:PhoneAccessViewModel)DataContext).RemovePhoneCommand}"
+                                    CommandParameter="{Binding}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </Border>
+</UserControl>

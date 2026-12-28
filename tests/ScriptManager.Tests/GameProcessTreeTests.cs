@@ -323,9 +323,66 @@ public class GameProcessTreeTests
         Assert.Equal(expected, BackgroundServiceProcesses.IsBackgroundService(path));
     }
 
+    [Fact]
+    public async Task Stopping_a_script_alone_spares_its_game_and_what_belongs_to_it()
+    {
+        var game = new[]
+        {
+            P(10, 6, $@"{GameRoot}\Wuthering Waves.exe"),
+            P(11, 10, $@"{GameRoot}\Client\Binaries\Win64\Client-Win64-Shipping.exe"),
+            P(12, 11, $@"{GameRoot}\Client\Binaries\Win64\ThirdParty\KRWebClient.exe"),
+            P(30, 5, @"C:\script\adb.exe"),
+        };
+        // A helper turns up while the first two are being ended.
+        var job = new FakeJob(
+            [P(5, 1, @"C:\script\ok-ww.exe"), P(6, 5, @"C:\script\python.exe"), .. game],
+            [P(7, 6, @"C:\script\helper.exe"), .. game],
+            game);
+        var ended = new List<int>();
+
+        var left = await job.TerminateScriptAsync(new GameProcessTracker("Client-Win64-Shipping.exe", @"C:\script"), 5, ended.Add).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal([5, 6, 7], ended);
+        Assert.Equal([10, 11, 12, 30], left.Select(p => p.Id));
+        Assert.True(job.Keeps);
+    }
+
+    [Fact]
+    public async Task Stopping_a_script_always_ends_the_process_it_began_with()
+    {
+        // It stands in the folder above the game's, as a launcher would.
+        IReadOnlyList<JobProcessInfo> game = [P(11, 5, $@"{GameRoot}\Client\Binaries\Win64\Client-Win64-Shipping.exe")];
+        var ended = new List<int>();
+
+        await new FakeJob([P(5, 1, $@"{GameRoot}\my-script.exe"), .. game], game)
+            .TerminateScriptAsync(new GameProcessTracker("Client-Win64-Shipping.exe"), 5, ended.Add).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal([5], ended);
+    }
+
+    [Fact]
+    public async Task A_script_that_cannot_be_ended_alone_ends_with_its_game()
+    {
+        var job = new FakeJob([P(5, 1, @"C:\script\stubborn.exe"), P(11, 5, $@"{GameRoot}\Client\Binaries\Win64\Client-Win64-Shipping.exe")]);
+
+        var left = await job.TerminateScriptAsync(new GameProcessTracker("Client-Win64-Shipping.exe"), 5, _ => { }).WaitAsync(TimeSpan.FromSeconds(8));
+
+        Assert.Empty(left);
+        Assert.Equal((true, false), (job.Terminated, job.Keeps));
+    }
+
+    [Theory]
+    [InlineData(@"C:\Program Files\Python312\python.exe", @"C:\Program Files\Wuthering Waves\Client\Client-Win64-Shipping.exe")]
+    [InlineData(@"C:\Program Files\Helper\helper.exe", @"C:\Program Files\Wuthering Waves\Client\Client-Win64-Shipping.exe")]
+    [InlineData(@"D:\Games\Tools\python.exe", @"D:\Games\Wuthering Waves\Client\Client-Win64-Shipping.exe")]
+    public void Programs_beside_the_game_folder_are_not_its_launcher(string program, string game)
+        => Assert.Equal([11], GameProcessTree.Find([P(5, 1, program), P(11, 5, game)], "Client-Win64-Shipping.exe"));
+
     private sealed class FakeJob(params IReadOnlyList<JobProcessInfo>[] snapshots) : IProcessJob
     {
         private int _next;
+        public bool Keeps { get; private set; }
+        public bool Terminated { get; private set; }
 
         public IReadOnlyList<JobProcessInfo> GetProcesses()
             => snapshots[Math.Min(_next++, snapshots.Length - 1)];
@@ -334,8 +391,8 @@ public class GameProcessTreeTests
         public IReadOnlyList<int> GetProcessIds() => GetProcesses().Select(p => p.Id).ToList();
         public void AssignProcess(Process process) { }
         public void AssignProcessHandle(IntPtr processHandle) { }
-        public void Terminate(uint exitCode = 1) { }
-        public void KeepProcessesOnClose() { }
+        public void Terminate(uint exitCode = 1) => Terminated = true;
+        public void KeepProcessesOnClose() => Keeps = true;
         public void Dispose() { }
     }
 

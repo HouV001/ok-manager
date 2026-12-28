@@ -16,6 +16,7 @@ public sealed class ChildSessionPipeHost : IDisposable
     private readonly LogHubService _logs;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private readonly ConcurrentDictionary<string, TaskCompletionSource<ScriptRunResult>> _pendingRuns = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, bool> _keepsGame = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, RunCapture> _captures = new(StringComparer.OrdinalIgnoreCase);
 
     private NamedPipeServerStream? _server;
@@ -131,6 +132,7 @@ public sealed class ChildSessionPipeHost : IDisposable
 
         try
         {
+            if (manifest.KeepGame) KeepGame(manifest.Id);
             if (capture is not null)
             {
                 // The agent captures inside the child session and saves the files where the host can read them.
@@ -174,10 +176,14 @@ public sealed class ChildSessionPipeHost : IDisposable
         }
         finally
         {
+            _keepsGame.TryRemove(manifest.Id, out _);
             if (capture is not null && _captures.TryRemove(manifest.Id, out var removed))
                 removed.CaptureNow = null;
         }
     }
+
+    /// <summary>When this run is stopped from now on, only the script ends.</summary>
+    public void KeepGame(string scriptId) => _keepsGame[scriptId] = true;
 
     public bool IsScriptRunning(string scriptId) => _pendingRuns.ContainsKey(scriptId);
     public bool HasRunningScripts => !_pendingRuns.IsEmpty;
@@ -188,14 +194,19 @@ public sealed class ChildSessionPipeHost : IDisposable
         await SendAsync(new AgentMessage
         {
             Type = AgentMessageType.StopScript,
-            ScriptId = scriptId
+            ScriptId = scriptId,
+            KeepGame = _keepsGame.ContainsKey(scriptId)
         }, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task StopAllScriptsAsync(CancellationToken cancellationToken = default)
     {
         if (!IsAgentConnected) return;
-        await SendAsync(new AgentMessage { Type = AgentMessageType.StopAll }, cancellationToken).ConfigureAwait(false);
+        await SendAsync(new AgentMessage
+        {
+            Type = AgentMessageType.StopAll,
+            KeepGame = _pendingRuns.Keys.All(_keepsGame.ContainsKey)
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task ShutdownAgentAsync(CancellationToken cancellationToken = default)

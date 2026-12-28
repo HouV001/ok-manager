@@ -56,5 +56,8 @@ public sealed class RunHistoryEntry
     public DateTimeOffset EndedAt { get; set; }
     public RunHistoryOutcome Outcome { get; set; }
     public string Summary { get; set; } = string.Empty;
+
+    /// <summary>Names of the plans that were run; null for the manual queue and for a single project.</summary>
+    public List<string>? Plans { get; set; }
     public List<RunHistoryItem> Items { get; set; } = new();
 }

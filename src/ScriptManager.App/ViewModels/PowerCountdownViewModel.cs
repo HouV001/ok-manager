@@ -38,6 +38,9 @@ public partial class PowerCountdownViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isActive;
 
+    /// <summary>When the action happens, while <see cref="IsActive"/>.</summary>
+    public DateTimeOffset EndsAt => _deadline;
+
     public string Title => Loc.Format("Sched_CountdownTitle", ActionName(Action));
     public string Text => Loc.Format("Sched_CountdownText", ActionName(Action).ToLowerInvariant(), RemainingSeconds);
     public string RunNowText => Loc.Format("Sched_CountdownRunNow", ActionName(Action));

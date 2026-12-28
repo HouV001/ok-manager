@@ -260,6 +260,24 @@ public partial class ScriptsViewModel : ViewModelBase
         RefreshAvailableProjects();
     }
 
+    /// <summary>Whether a game was found on this PC when the app started, by its process name without <c>.exe</c>.</summary>
+    public bool IsGameInstalled(string process) => _detectedGameProcesses.Contains(process);
+
+    /// <summary>
+    /// Adds and installs a catalog project without anybody choosing where it comes from: Mirror酱 for those who have its key,
+    /// GitHub for the others.
+    /// </summary>
+    /// <returns>Why it was not added; null when it was.</returns>
+    public async Task<string?> AddFromCatalogAsync(ScriptManifest manifest)
+    {
+        var sources = manifest.GetDownloadSources();
+        var source = (string.IsNullOrWhiteSpace(_appState.MirrorChyanCdk) ? null : sources.FirstOrDefault(s => s.Type == DownloadSourceType.MirrorChyan))
+            ?? sources.FirstOrDefault(s => s.Type != DownloadSourceType.MirrorChyan);
+        if (source is null) return Loc.Get("Phone_NoSource");
+        await AddProjectWithSourceAsync(manifest, new SourceOptionViewModel(source.Type, source, manifest.IsOkScript), localDirectory: null);
+        return Scripts.Any(s => string.Equals(s.Id, manifest.Id, StringComparison.OrdinalIgnoreCase)) ? null : SourceError;
+    }
+
     /// <summary>
     /// Adds apps auto-detected from Start Menu / Desktop / Pinned Taskbar shortcuts as local projects
     /// when they are not already in the user's project list.

@@ -42,6 +42,8 @@
   "workingDirectory": "",
   "outputEncoding": "utf-8",
   "isOkScript": true,
+  "queueFailurePattern": "info_set (?:结论|结果) (?<reason>[^｜]*｜(?!已核验|已结束|部分完成)[^：｜]+：.*)|TaskExecutor:(?<reason>.+ exception stopped)|TaskDisabledException, continue",
+  "queueWaitForExitOnFailure": true,
   "requireRepositoryMatch": true,
   "gameWindow": {
     "process": "SilverPalaceClient-Win64-Shipping.exe"

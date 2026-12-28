@@ -133,6 +133,12 @@ public sealed class SchedulingSettings
     public List<ScheduledRunTime> Times { get; set; } = new();
 
     public bool RemoveSuccessfulQueueEntries { get; set; }
+
+    /// <summary>
+    /// Never two games at once in a queue or plan: close what else is open before a project starts, and its own game once
+    /// it is done.
+    /// </summary>
+    public bool CloseGameAfterRun { get; set; } = true;
     public bool ParallelExecution { get; set; }
     public QueueEnvironment ParallelEnvironments { get; set; } = QueueEnvironment.All;
 
@@ -174,6 +180,7 @@ public sealed class SchedulingSettings
         Groups = Groups?.Select(g => g.Clone()).ToList() ?? [],
         Times = Times?.Select(t => t.Clone()).ToList() ?? new(),
         RemoveSuccessfulQueueEntries = RemoveSuccessfulQueueEntries,
+        CloseGameAfterRun = CloseGameAfterRun,
         ParallelExecution = ParallelExecution,
         ParallelEnvironments = ParallelEnvironments,
         WakeToRun = WakeToRun,

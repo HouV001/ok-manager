@@ -89,4 +89,6 @@ public sealed class ChildSessionScriptRunner : IScriptSessionRunner
 
     public Task StopAllAsync(CancellationToken cancellationToken = default)
         => _pipeHost.StopAllScriptsAsync(cancellationToken);
+
+    public void KeepGame(string scriptId) => _pipeHost.KeepGame(scriptId);
 }

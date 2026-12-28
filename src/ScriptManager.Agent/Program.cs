@@ -116,12 +116,19 @@ internal static class Program
                     case AgentMessageType.StopScript:
                         if (!string.IsNullOrWhiteSpace(msg.ScriptId))
                         {
-                            StopScript(msg.ScriptId);
+                            if (msg.KeepGame && ActiveScripts.TryGetValue(msg.ScriptId, out var stopped)) stopped.KeepGame = true;
+                            // Telling script and game apart takes a moment; messages go on being read meanwhile.
+                            _ = Task.Run(() => StopScript(msg.ScriptId));
                         }
                         break;
 
                     case AgentMessageType.StopAll:
-                        StopAllScripts();
+                        if (msg.KeepGame)
+                        {
+                            foreach (var stopping in ActiveScripts.Values) stopping.KeepGame = true;
+                            _ = Task.Run(StopAllScripts);
+                        }
+                        else StopAllScripts();
                         break;
 
                     case AgentMessageType.CaptureNow:
@@ -412,11 +419,11 @@ internal static class Program
                 Message = $"Started PID {process.Id} in Child Session #{Process.GetCurrentProcess().SessionId}."
             }).ConfigureAwait(false);
 
-            using var reg = managed.Cts.Token.Register(() => managed.TerminateTree());
-
             // Watch the run from the start: a script may close the game before it exits and leave
             // the game's launcher open, which is then only known as the game from earlier snapshots.
-            var gameTracker = new GameProcessTracker(request.GameProcess, request.WorkingDirectory);
+            var gameTracker = managed.Tracker = new GameProcessTracker(request.GameProcess, request.WorkingDirectory);
+
+            using var reg = managed.Cts.Token.Register(() => managed.TerminateTree());
             using var watchCts = CancellationTokenSource.CreateLinkedTokenSource(managed.Cts.Token);
             if (managed.Job is { } watchedJob)
                 _ = gameTracker.Watch(watchedJob, watchCts.Token);
@@ -962,6 +969,12 @@ internal static class Program
         public RunCapture? Capture { get; set; }
         public RunFrameRecorder? Recorder { get; set; }
         public GameWindowFitRule? FitRule { get; set; }
+        public GameProcessTracker? Tracker { get; set; }
+
+        /// <summary>Set before the run is stopped: only the script is to end.</summary>
+        public volatile bool KeepGame;
+
+        private readonly Lock _gate = new();
 
         public ManagedScriptProcess(CancellationTokenSource cts)
         {
@@ -972,7 +985,18 @@ internal static class Program
         {
             try
             {
-                if (Job is not null)
+                if (KeepGame && Process is { } process && Tracker is { } tracker)
+                {
+                    // Whoever comes second waits, and finds nothing left to do.
+                    lock (_gate)
+                    {
+                        if (Job is not { } job) return;
+                        job.TerminateScriptAsync(tracker, process.Id).GetAwaiter().GetResult();
+                        job.Dispose();
+                        Job = null;
+                    }
+                }
+                else if (Job is not null)
                 {
                     Job.Terminate(1);
                     Job.Dispose();
