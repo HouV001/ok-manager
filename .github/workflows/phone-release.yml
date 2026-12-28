@@ -45,7 +45,7 @@ jobs:
       - name: Install Inno Setup
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --yes --no-progress }
-          Invoke-WebRequest -UseBasicParsing -OutFile ok-manager/installer/ChineseSimplified.isl `
+          Invoke-WebRequest -UseBasicParsing -MaximumRetryCount 6 -RetryIntervalSec 10 -OutFile ok-manager/installer/ChineseSimplified.isl `
             -Uri 'https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/ChineseSimplified.isl'
 
       - name: Test and build the packages
