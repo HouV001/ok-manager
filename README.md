@@ -14,9 +14,15 @@
 
 [加入社区](https://ok-script.com/community/?project=ok-manager)
 
-代码签名由 [SignPath.io](https://signpath.io/) 免费赞助，证书由 [SignPath Foundation](https://signpath.org/) 提供。查看[代码签名政策 / Code signing policy](#code-signing-policy)。
+官方版的代码签名由 [SignPath.io](https://signpath.io/) 免费赞助，证书由 [SignPath Foundation](https://signpath.org/) 提供。查看[代码签名政策 / Code signing policy](#code-signing-policy)。
 
 </div>
+
+> **这是 OK-Manager 的分支，多了「手机连接」**：用手机上的 [ok-mobile](https://github.com/HouV001/ok-mobile) 启动和停止任务、看进度、关游戏、安排计划，见[手机连接](docs/phone.md)。它跟着[官方版](https://github.com/ok-oldking/ok-manager)更新，目前是 v0.1.66。由 HouV001 从 2026 年 12 月起修改和维护，不是官方项目。
+>
+> 这里还没有安装包，要[自己编译](docs/phone.md#自己编译)，编译出来的程序没有代码签名。本页其他下载链接都是官方版，没有手机连接。
+>
+> This is a fork of OK-Manager with phone access for [ok-mobile](https://github.com/HouV001/ok-mobile). It is not an official project and has to be [built from source](docs/phone.md#自己编译) for now.
 
 ## 它能帮你做什么
 
@@ -149,6 +155,10 @@ GitHub 下载慢时，可以从 [Mirror酱](https://mirrorchyan.com/zh/projects?
 
 ## Code signing policy
 
+> 本节说的是[官方版](https://github.com/ok-oldking/ok-manager)。这个分支编译出来的程序没有代码签名，也不使用官方版的证书。
+>
+> This section is about the [official builds](https://github.com/ok-oldking/ok-manager). Programs built from this fork are not signed and do not use that certificate.
+
 Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
 - 提交者与审核者 (Committers and reviewers)：[成员 / Members](https://github.com/ok-oldking/ok-manager/graphs/contributors)
@@ -160,9 +170,9 @@ Only the OK-Manager app, child session agent, first-party libraries and installe
 
 ### 隐私政策 (Privacy policy)
 
-本程序不会收集或上传任何个人数据或使用统计。它只在以下情况访问网络：检查与下载 OK脚本管家及你所选项目的更新（GitHub、Mirror酱），以及你自行配置的通知（发往你选择的邮件服务器或推送服务，如企业微信、钉钉、飞书、Discord、Bark、Server酱、PushPlus）。
+本程序不会收集或上传任何个人数据或使用统计。它只在以下情况访问网络：检查与下载 OK脚本管家及你所选项目的更新（GitHub、Mirror酱），你自行配置的通知（发往你选择的邮件服务器或推送服务，如企业微信、钉钉、飞书、Discord、Bark、Server酱、PushPlus），以及你打开「手机连接」后与你配对的手机通信（经过 Tailscale，把运行状态、画面、日志和记录发给手机，并接受它的操作）。「手机连接」默认关闭。
 
-This program does not collect or upload any personal data or usage statistics. It only connects to the network to check for and download updates of OK-Manager and the projects you choose (GitHub, MirrorChyan), and to send notifications you set up yourself, through the mail server or push service you choose (such as WeCom, DingTalk, Feishu, Discord, Bark, ServerChan or PushPlus).
+This program does not collect or upload any personal data or usage statistics. It only connects to the network to check for and download updates of OK-Manager and the projects you choose (GitHub, MirrorChyan), to send notifications you set up yourself, through the mail server or push service you choose (such as WeCom, DingTalk, Feishu, Discord, Bark, ServerChan or PushPlus), and, once you turn on phone access, to talk to the phones you have paired (over Tailscale: it sends them the state, pictures, logs and history of your runs, and carries out what they ask for). Phone access is off by default.
 
 ## 许可证 (License)
 

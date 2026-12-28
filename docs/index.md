@@ -55,6 +55,8 @@
 
 ## 代码签名政策 (Code signing policy)
 
+> 本节说的是[官方版](https://github.com/ok-oldking/ok-manager)。这个分支编译出来的程序没有代码签名，也不使用官方版的证书。
+
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
 - 提交者与审核者：[成员](https://github.com/ok-oldking/ok-manager/graphs/contributors)
@@ -62,7 +64,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 
 仅对 GitHub Actions 从本仓库源码构建的 OK-Manager 主程序、子会话代理、自有程序库及安装包进行签名。正式签名须经人工审批。使用自签名测试证书的构建仅保留在 Actions 中。
 
-**隐私政策：**本程序不会收集或上传任何个人数据或使用统计。它只在以下情况访问网络：检查与下载 OK脚本管家及你所选项目的更新（GitHub、Mirror酱），以及你自行配置的通知（发往你选择的邮件服务器或推送服务，如企业微信、钉钉、飞书、Discord、Bark、Server酱、PushPlus）。
+**隐私政策：**本程序不会收集或上传任何个人数据或使用统计。它只在以下情况访问网络：检查与下载 OK脚本管家及你所选项目的更新（GitHub、Mirror酱），你自行配置的通知（发往你选择的邮件服务器或推送服务，如企业微信、钉钉、飞书、Discord、Bark、Server酱、PushPlus），以及你打开「手机连接」后与你配对的手机通信（经过 Tailscale，把运行状态、画面、日志和记录发给手机，并接受它的操作）。「手机连接」默认关闭。
 
 ## 许可证
 

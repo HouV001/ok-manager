@@ -4,6 +4,27 @@
 
 默认关闭。在「设置 → 手机连接」里打开后，只在这台电脑的 Tailscale 地址上监听。
 
+和官方版相比，电脑上也有两处不同：
+
+- 队列和计划里的任务跑完会关闭游戏，接下来还是同一个游戏时不关。可以在电脑的「任务计划」页或手机上关掉。
+- OK 系列的任务失败时，会记下原因，不再当作完成。
+
+## 自己编译
+
+需要 64 位 Windows 10 或 Windows 11、Git 和 [.NET 10 SDK](https://dotnet.microsoft.com/)。
+
+```powershell
+git clone https://github.com/HouV001/ok-manager
+cd ok-manager
+powershell -ExecutionPolicy Bypass -File tools\build-release.ps1 -Stage Publish -SkipTests
+```
+
+编译好的程序在 `dist\publish` 文件夹里。把整个文件夹移到想放的地方，再运行里面的 `ScriptManager.App.exe`，项目和设置都会存在那里。
+
+- 编译出来的程序没有代码签名，Windows 可能会提示风险；开着「智能应用控制」时打不开。官方版的签名只用于官方版。
+- 不要在「关于」页里更新，那会换成没有手机连接的官方版。要更新时，运行 `git pull`，再编译一次。
+- 手机上的 App 从 [ok-mobile 的下载页面](https://github.com/HouV001/ok-mobile/releases/latest)下载。
+
 ## 代码在哪
 
 | 文件 | 内容 |
@@ -24,7 +45,7 @@
 
 配对的手机存在 `state.json` 的 `PhoneAccess` 里，只有密钥的哈希值。
 
-## App 从哪里来
+## 让手机从电脑下载 App
 
 编译时，把旁边 `ok-mobile` 文件夹里的 `dist/ok-mobile.apk` 一起放进 `phone` 文件夹，手机就能从电脑下载。放在别处时，用 `-p:OkMobileDir=<文件夹>` 指定；没有时照样能编译，只是不提供下载。
 
