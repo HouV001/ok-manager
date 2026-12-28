@@ -4,7 +4,7 @@ Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
 ## v0.1.66-phone.1 (2026-12-28)
-A fork with phone access, the first version of it to download, based on the official v0.1.66. It is not an official release and is not signed.
+A fork with phone access, the first version of it to download, based on the code of the official v0.1.66. It is not an official release and is not signed.
 - New: phone access. Start and stop tasks, follow them with pictures, make plans and close games with OK-Mobile on a phone. Turned on under Settings, off by default.
 - A queue or a plan closes the game of a task afterwards, but not when the next task plays it, too. This can be turned off on the plans page.
 - When a task of an OK project fails, the reason is shown, and it no longer counts as done.

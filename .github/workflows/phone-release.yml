@@ -44,9 +44,12 @@ jobs:
           global-json-file: ok-manager/global.json
       - name: Install Inno Setup
         run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --yes --no-progress }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --version 6.7.4 --yes --no-progress }
+          "Inno Setup $((Get-Item $iscc).VersionInfo.ProductVersion)"
+          # Inno Setup 6 comes without Chinese. This is the last translation made for it, before it became part of version 7.
           Invoke-WebRequest -UseBasicParsing -MaximumRetryCount 6 -RetryIntervalSec 10 -OutFile ok-manager/installer/ChineseSimplified.isl `
-            -Uri 'https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/ChineseSimplified.isl'
+            -Uri 'https://raw.githubusercontent.com/jrsoftware/issrc/d275438f950b2ad8b9338436c2584846f4e09f3c/Files/Languages/Unofficial/ChineseSimplified.isl'
 
       - name: Test and build the packages
         working-directory: ok-manager
@@ -65,7 +68,7 @@ jobs:
           Install (Get-Item official/*-setup.exe).FullName '/DIR=C:\okm'
           "Official: $((Get-Item C:\okm\ScriptManager.App.dll).VersionInfo.ProductVersion)"
           '{"ThemePreference":"Dark","PhoneAccess":{"Enabled":true,"Port":5181}}' | Set-Content C:\okm\state.json -Encoding utf8
-          Install (Get-Item ok-manager/dist/OK-Manager-*-setup.exe).FullName ''
+          Install (Get-Item ok-manager/dist/OK-Manager-*-setup.exe).FullName '/LANG=chinesesimplified'
 
           [xml]$props = Get-Content -Raw ok-manager/Directory.Build.props
           $wanted = @($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
@@ -74,6 +77,7 @@ jobs:
           foreach ($file in 'ScriptManager.App.exe', 'ScriptManager.Agent.exe', 'phone\ok-mobile.apk', 'phone\icon.png', 'LICENSE') {
             if (-not (Test-Path "C:\okm\$file")) { throw "Missing after the installation: $file" }
           }
+          if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\OK脚本管家.lnk")) { throw 'The installer does not speak Chinese' }
 
           # To the app, Tailscale is an adapter of that name with an address from 100.64.0.0/10.
           $main = (Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Sort-Object RouteMetric | Select-Object -First 1).ifIndex

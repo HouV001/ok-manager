@@ -3,10 +3,10 @@ name: Build
 # Push v1.2.3 to publish, or v1.2.3-signpath.1 for a test-signed artifact only.
 # v1.2.3-signpath.approval.1 exercises the release approval process with the test certificate.
 # A manual run on a branch builds packages and keeps them as workflow artifacts.
+# In this fork tags start nothing: its releases come from phone-release.yml and are published by hand.
 on:
   push:
     branches: [ main ]
-    tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
 

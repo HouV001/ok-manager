@@ -17,7 +17,7 @@
 
 - 已经装了官方版的，会装到原来的文件夹，项目和设置都保留。想换回官方版，再运行一次官方的安装包。
 - 以后在「关于」页里更新，更新只来自这个分支。
-- 不想安装的，可以下载 `-full.7z`，解压后运行 `ScriptManager.App.exe`。
+- 不想安装的，可以下载 `-full.zip`，解压后运行 `ScriptManager.App.exe`。
 - 安装包由 GitHub 从这里的源代码编译，过程见 [Phone release](https://github.com/HouV001/ok-manager/actions/workflows/phone-release.yml)。校验值在 `SHA256SUMS.txt` 里。
 
 ## 自己编译
