@@ -3,6 +3,9 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.66 (2026-12-28)
+- Task plans catch up missed runs again. If OK-Manager was closed or the PC was off or asleep at a planned time, each plan runs its latest missed time once when OK-Manager opens or the PC resumes. The limit is 12 hours by default and can be set to up to 24 hours. You can change it or switch it off right below the times on the Task plans page. Times missed before this update are not run.
+
 ## v0.1.65 (2026-12-28)
 - Added MaaNikki for Infinity Nikki, with installation, automatic updates before a run and instance selection. Existing custom MaaNikki projects now use UTF-8 unless you chose another encoding. Thanks to @white1434 (#148).
 - Fixed a child session issue where a game could stay at 1936×1089 after its frame was removed. If the client area retains the old outer dimensions, OK-Manager retries fitting that window to the screen and stops after five consecutive failures (#141).

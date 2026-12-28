@@ -50,7 +50,11 @@ Select **Run task plans**, then **New plan**. Name and enable each plan separate
 - **Timeline** starts each row at the specified minute without waiting for earlier rows. For example, run OK-WW at 09:00, OK-AP and OK-NTE together at 11:00, and MAA and ALAS together at both 12:00 and 18:00.
 - **Sequence** starts the entire flow at each enabled time or with **Run now**. Reorder steps with the arrows. All tasks in a step run together. The next step waits for all of them to finish. Stopping the queue cancels subsequent steps.
 
-Switch on each new time after configuring it. Missed times are skipped, including when a manual queue or standalone run is busy. Plans can overlap. Tasks sharing a project or emulator instance run one at a time. Put scripts that need exclusive desktop input in separate steps.
+Switch on each new time after configuring it. A time that arrives while a manual queue or standalone run is busy is skipped and not caught up later. Plans can overlap. Tasks sharing a project or emulator instance run one at a time. Put scripts that need exclusive desktop input in separate steps.
+
+**Catch up missed times**, right below the times, is on by default and applies to all plans. If OK-Manager was closed or the PC was off or asleep at a planned time, the run starts when OK-Manager opens or the PC resumes. The limit is 12 hours by default and can be set from 1 to 24 hours. It can reach past midnight, and older misses are skipped. Each plan catches up only its latest missed time, and only once. A time that was just created, enabled or moved into the past does not start at once. Changing the catch-up settings does not start older missed times either.
+
+A caught-up run counts for the day it actually runs on. Plans that run once per day skip projects that already succeeded today or on the day the run was planned for. The power action still follows a caught-up run if no later time is active that day. It does not follow a run caught up from the previous day.
 
 Choose to run every time or skip projects that already succeeded on all targets in a queue since the daily reset. Manual starts ignore the daily limit. Existing groups migrate to sequences.
 
