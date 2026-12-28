@@ -326,6 +326,8 @@ public sealed class PhoneServerTests : IAsyncLifetime
         var page = await PageAsync(languages);
         Assert.Contains($"lang=\"{(languages.Length > 8 ? "zh-Hant" : languages)}\"", page);
         Assert.Contains("href=\"https://github.com/HouV001/ok-manager\"", page); // Whoever uses it over a network may see its source.
+        // A PC without the app sends the phone to where it comes from.
+        Assert.Contains($"href=\"{(File.Exists(PhoneApp.FilePath) ? "/ok-mobile.apk" : "https://github.com/HouV001/ok-mobile")}\"", page);
     }
 
     private async Task<string> PageAsync(string languages)

@@ -594,6 +594,7 @@ internal static partial class Translations
         ["Settings_ProxySaved"] = "更新代理設定已儲存。",
         ["Phone_Title"] = "手機連線",
         ["Phone_Desc"] = "用手機檢視和控制這台電腦上的專案。手機和電腦都要安裝 Tailscale，並登入同一個帳號。",
+        ["Phone_AppSite"] = "手機 App（OK-Mobile）的下載和使用說明：",
         ["Phone_Listening"] = "可以連線。",
         ["Phone_NoTailscale"] = "Tailscale 沒有連上，手機找不到這台電腦。請先開啟 Tailscale 並登入。",
         ["Phone_Failed"] = "無法接受手機連線：{0}",

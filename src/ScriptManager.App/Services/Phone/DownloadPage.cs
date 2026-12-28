@@ -9,6 +9,7 @@ internal static class DownloadPage
     public static string For(string address, AppLanguage language)
     {
         string T(string key) => WebUtility.HtmlEncode(Loc.Get(key, language));
+        var app = File.Exists(PhoneApp.FilePath) ? "/ok-mobile.apk" : PhoneApp.Site; // Built without the app, this PC has none to give.
         var version = PhoneApp.Version is { } known ? $"<p>{WebUtility.HtmlEncode(known)}</p>" : string.Empty;
         return $$"""
             <!DOCTYPE html><html lang="{{language.ToCode()}}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -18,7 +19,7 @@ internal static class DownloadPage
             a{display:block;margin:24px 0;padding:18px;border-radius:18px;background:#fff;color:#17389a;font-size:19px;font-weight:700;text-align:center;text-decoration:none}
             ol{padding-left:22px;margin:0}li{margin:10px 0}b{font-size:20px}
             footer{margin-top:32px;font-size:14px;opacity:.8}footer a{display:inline;margin:0;padding:0;background:none;color:inherit;font:inherit;text-decoration:underline}</style>
-            <main><img src="/icon.png" alt=""><h1>OK-Mobile</h1>{{version}}<a href="/ok-mobile.apk">{{T("Phone_PageDownload")}}</a>
+            <main><img src="/icon.png" alt=""><h1>OK-Mobile</h1>{{version}}<a href="{{app}}">{{T("Phone_PageDownload")}}</a>
             <ol><li>{{T("Phone_PageStep1")}}</li><li>{{T("Phone_PageStep2")}}</li>
             <li>{{T("Phone_PageStep3")}} <b>{{WebUtility.HtmlEncode(address)}}</b></li></ol>
             <footer>{{T("Phone_PageSource")}} <a href="{{ViewModels.AboutViewModel.GitHubUrl}}">GitHub</a> · AGPL-3.0</footer></main></html>

@@ -2,7 +2,7 @@
   <!-- Single source of the app version. Release builds override it from the git tag:
        dotnet publish -p:Version=1.2.3 (see tools/build-release.ps1). -->
   <PropertyGroup>
-    <Version>0.1.66-phone.1</Version>
+    <Version>0.1.66-phone.2</Version>
     <Product>OK-Manager</Product>
     <Company>HouV001 (fork of ok-oldking/ok-manager)</Company>
     <Copyright>Copyright © ok-oldking; phone access © HouV001</Copyright>

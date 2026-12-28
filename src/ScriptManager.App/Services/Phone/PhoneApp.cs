@@ -10,6 +10,9 @@ public static class PhoneApp
     private static readonly Lock Gate = new();
     private static (DateTime WrittenAt, string? Version) _known;
 
+    /// <summary>Where anybody can download it and read how to use it.</summary>
+    public const string Site = "https://github.com/HouV001/ok-mobile";
+
     public static string FilePath { get; } = Path.Combine(AppContext.BaseDirectory, "phone", "ok-mobile.apk");
 
     /// <summary>Its version, such as 0.5.0; null when there is no app here, or one that does not say.</summary>

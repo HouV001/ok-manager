@@ -4,10 +4,13 @@
 
 默认关闭。在「设置 → 手机连接」里打开后，只在这台电脑的 Tailscale 地址上监听。
 
-和官方版相比，电脑上也有两处不同：
+和官方版相比，电脑上还有一处不同：队列和计划里的任务跑完会关闭游戏，接下来还是同一个游戏时不关。可以在电脑的「任务计划」页或手机上关掉。
 
-- 队列和计划里的任务跑完会关闭游戏，接下来还是同一个游戏时不关。可以在电脑的「任务计划」页或手机上关掉。
+另外有约 240 行代码和手机连接无关，是对 OK-Manager 项目适配的补充：
+
 - OK 系列的任务失败时，会记下原因，不再当作完成。
+- OK 系列的项目找不到游戏时，把 Windows 记录的游戏位置写进它的配置。
+- 读取 OK-WW 和 ok-sp（Xicheng-Z）的任务清单，并识别 ok-sp 的失败提示。
 
 ## 安装
 
@@ -51,6 +54,7 @@ powershell -ExecutionPolicy Bypass -File tools\build-release.ps1 -Stage Publish 
 | `ScriptManager.Core/Services/RunnerAbstractions.cs` 的 `TerminateScriptAsync` | 只结束脚本的进程，留下游戏；主桌面和子会话都用它 |
 | `ScriptManager.Core/Services/OkScriptSettingsService.cs`、`Resources/okscript_settings.py` | OK 系列的任务设置 |
 | `ScriptManager.Core/Services/BetterGiSettings.cs` | BetterGI 一条龙的设置 |
+| `ScriptManager.Core/Services/OkScriptFailure.cs`、`OkScriptGamePath.cs`、`OkScriptTaskRegistry.cs`，以及 `OkScriptTaskService.cs` 的改动 | 和手机连接无关的项目适配，见上面的说明 |
 
 配对的手机存在 `state.json` 的 `PhoneAccess` 里，只有密钥的哈希值。
 

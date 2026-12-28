@@ -594,6 +594,7 @@ internal static partial class Translations
         ["Settings_ProxySaved"] = "Update proxy settings saved.",
         ["Phone_Title"] = "Phone access",
         ["Phone_Desc"] = "See and control this PC's projects from your phone. Both need Tailscale, signed in to the same account.",
+        ["Phone_AppSite"] = "Get the phone app (OK-Mobile) and its guide:",
         ["Phone_Listening"] = "Ready for your phone.",
         ["Phone_NoTailscale"] = "Tailscale is not connected, so phones cannot find this PC. Open Tailscale and sign in.",
         ["Phone_Failed"] = "Cannot accept phones: {0}",

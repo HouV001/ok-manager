@@ -17,6 +17,11 @@
                               IsChecked="{Binding Enabled}" />
             </Grid>
 
+            <WrapPanel ItemSpacing="4">
+                <TextBlock Text="{Binding [Phone_AppSite], Source={x:Static loc:Loc.Instance}}" Classes="muted" VerticalAlignment="Center" />
+                <Button Classes="link" Padding="0,1" Content="{Binding AppSite}" Command="{Binding OpenAppSiteCommand}" />
+            </WrapPanel>
+
             <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap"
                        IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 

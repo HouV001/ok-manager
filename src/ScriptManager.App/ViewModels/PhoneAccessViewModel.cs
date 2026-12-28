@@ -54,6 +54,9 @@ public sealed partial class PhoneAccessViewModel : ViewModelBase
     public bool HasPhones => Phones.Count > 0;
     public string AddPhoneText => Loc.Get(HasCode ? "Phone_NewCode" : "Phone_Add");
 
+    /// <summary>Where the phone app comes from, short enough to type on a phone.</summary>
+    public string AppSite { get; } = PhoneApp.Site["https://".Length..];
+
     /// <summary>Asks before a phone is removed. Set by the main view model.</summary>
     public Func<string, string, string, Task<bool>>? ConfirmHandler { get; set; }
 
@@ -82,6 +85,19 @@ public sealed partial class PhoneAccessViewModel : ViewModelBase
         _pairing.NewCode();
         _codeTimer.Start();
         ShowCode();
+    }
+
+    [RelayCommand]
+    private void OpenAppSite()
+    {
+        try
+        {
+            BrowserLauncher.OpenUrl(PhoneApp.Site);
+        }
+        catch (Exception)
+        {
+            StatusText = Loc.Format("About_LinkFailed", PhoneApp.Site);
+        }
     }
 
     [RelayCommand]
