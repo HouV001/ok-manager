@@ -19,6 +19,7 @@
                         <StackPanel Spacing="2" VerticalAlignment="Center">
                             <TextBlock Text="{Binding [App_Name], Source={x:Static loc:Loc.Instance}}" FontSize="20" FontWeight="SemiBold" />
                             <TextBlock Text="{Binding [App_Subtitle], Source={x:Static loc:Loc.Instance}}" Classes="muted" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding [About_Fork], Source={x:Static loc:Loc.Instance}}" Classes="muted" TextWrapping="Wrap" />
                             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
                                 <TextBlock Text="{Binding [About_Version], Source={x:Static loc:Loc.Instance}}" Classes="muted" />
                                 <SelectableTextBlock Text="{Binding VersionText}" FontSize="12" />

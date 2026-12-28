@@ -55,7 +55,7 @@ To build the app or add a project, see the [developer documentation (Chinese)](h
 
 ## Code signing policy
 
-> This section is about the [official builds](https://github.com/ok-oldking/ok-manager). Programs built from this fork are not signed and do not use that certificate.
+> This section is about the [official builds](https://github.com/ok-oldking/ok-manager). The programs of this fork are not signed and do not use that certificate.
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 

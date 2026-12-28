@@ -69,7 +69,7 @@ function Publish-Application {
     # Native packages (SkiaSharp, HarfBuzzSharp) ship ~100 MB of .pdb files that users never need.
     Get-ChildItem -Path $publishDir -Recurse -File -Filter '*.pdb' | Remove-Item -Force
 
-    Copy-Item (Join-Path $repo 'CHANGELOG.md'), (Join-Path $repo 'CHANGELOG.zh-CN.md') $publishDir
+    Copy-Item (Join-Path $repo 'CHANGELOG.md'), (Join-Path $repo 'CHANGELOG.zh-CN.md'), (Join-Path $repo 'LICENSE') $publishDir
 }
 
 function New-ReleasePackages {

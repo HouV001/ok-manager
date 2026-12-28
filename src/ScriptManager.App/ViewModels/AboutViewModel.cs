@@ -13,7 +13,7 @@ public partial class AboutViewModel : ViewModelBase
 {
     public const string WebsiteUrl = "https://ok-script.com/ok-manager/";
     public const string CommunityUrl = "https://ok-script.com/community/?project=ok-manager";
-    public const string GitHubUrl = "https://github.com/ok-oldking/ok-manager";
+    public const string GitHubUrl = $"https://github.com/{AppUpdateService.DefaultRepo}";
     public const string SponsorUrl = "https://afdian.com/a/ok-oldking";
 
     private readonly StateStoreService _stateStore;

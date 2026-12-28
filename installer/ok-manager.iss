@@ -25,10 +25,11 @@ AppId={{6C1E4E37-4D57-4C31-9B0F-0A6E5E1C9A27}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=ok-oldking
-AppPublisherURL=https://github.com/ok-oldking/ok-manager
-AppSupportURL=https://github.com/ok-oldking/ok-manager/issues
-AppUpdatesURL=https://github.com/ok-oldking/ok-manager/releases
+; A fork with phone access. It takes over an installed official version, with its projects and settings, and the other way round.
+AppPublisher=HouV001
+AppPublisherURL=https://github.com/HouV001/ok-manager
+AppSupportURL=https://github.com/HouV001/ok-mobile/issues
+AppUpdatesURL=https://github.com/HouV001/ok-manager/releases
 VersionInfoVersion={#AppNumericVersion}
 ; The app runs as administrator and keeps its data (installed projects, state.json, logs) next to the exe,
 ; so the default is a plain folder outside Program Files. The user can pick another folder.

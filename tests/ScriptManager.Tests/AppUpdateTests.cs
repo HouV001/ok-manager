@@ -285,6 +285,38 @@ public sealed class AppUpdateTests : IDisposable
         Assert.Equal(0, update.DownloadSize);
     }
 
+    /// <summary>Mirror酱 has the original only, and updating to that would take away what this fork adds.</summary>
+    [Theory]
+    [InlineData("0.1.66-phone.1", "v0.1.66-phone.2", true)]
+    [InlineData("0.1.66-phone.2", "v0.1.67-phone.1", true)]
+    [InlineData("0.1.66-phone.1", "v0.1.66-phone.1", false)]
+    public async Task ThisForkUpdatesFromItsOwnReleases(string installed, string released, bool isNewer)
+    {
+        var asked = new List<string>();
+        using var mirrorHttp = new HttpClient(new FuncHandler(_ => JsonResponse("""
+            {"code":0,"msg":"success","data":{"version_name":"v9.9.9","version_number":9,
+             "url":"https://mirrorchyan.com/api/resources/download/ORIGINAL","sha256":"AB","update_type":"full","filesize":1,"release_note":""}}
+            """)));
+        using var gitHubHttp = new HttpClient(new FuncHandler(req =>
+        {
+            asked.Add(req.RequestUri!.AbsoluteUri);
+            return JsonResponse($$"""
+                {"tag_name":"{{released}}","html_url":"https://github.com/x","body":"- 新的","prerelease":false,"draft":false,
+                 "assets":[{"name":"OK-Manager-{{released}}-full.zip","browser_download_url":"https://github.com/dl/full.zip","size":5}]}
+                """);
+        }));
+        using var mirror = new MirrorChyanService(() => "test-cdk", mirrorHttp);
+        using var gitHub = new GitHubReleaseService(gitHubHttp);
+        using var updater = new AppUpdateService(new AppPaths(_root), gitHub, mirror, gitHubHttp, fromMirrorChyan: false);
+
+        var update = await updater.CheckForUpdateAsync(installed);
+
+        Assert.Equal(isNewer ? released : null, update?.TagName);
+        Assert.Equal(isNewer, update?.CanApply ?? false);
+        Assert.All(asked, url => Assert.Contains("/HouV001/ok-manager/", url));
+        Assert.Null(await updater.ValidateMirrorChyanCdkAsync("test-cdk", installed)); // The key is good for the projects all the same.
+    }
+
     [Fact]
     public async Task ValidateMirrorChyanCdk_TakesMirrorChyansIncrementalPackageAsAnUpdatePackage()
     {

@@ -3,6 +3,13 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.66-phone.1 (2026-12-28)
+A fork with phone access, the first version of it to download, based on the official v0.1.66. It is not an official release and is not signed.
+- New: phone access. Start and stop tasks, follow them with pictures, make plans and close games with OK-Mobile on a phone. Turned on under Settings, off by default.
+- A queue or a plan closes the game of a task afterwards, but not when the next task plays it, too. This can be turned off on the plans page.
+- When a task of an OK project fails, the reason is shown, and it no longer counts as done.
+- Updates of OK-Manager itself come from this fork, not from the official version. Projects are updated as before.
+
 ## v0.1.66 (2026-12-28)
 - Task plans catch up missed runs again. If OK-Manager was closed or the PC was off or asleep at a planned time, each plan runs its latest missed time once when OK-Manager opens or the PC resumes. The limit is 12 hours by default and can be set to up to 24 hours. You can change it or switch it off right below the times on the Task plans page. Times missed before this update are not run (#126).
 

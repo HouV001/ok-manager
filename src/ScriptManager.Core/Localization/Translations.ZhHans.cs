@@ -23,6 +23,7 @@ internal static partial class Translations
         ["About_Subtitle"] = "版本、更新、官网与社区",
 
         ["About_Version"] = "版本",
+        ["About_Fork"] = "带手机连接的分支，由 HouV001 维护，不是官方版。",
 
         ["About_LinksTitle"] = "链接",
         ["About_LinkFailed"] = "无法打开链接。请复制到浏览器中打开。\n{0}",
@@ -632,6 +633,7 @@ internal static partial class Translations
         ["Phone_PowerAfterPlans"] = "今天有定时任务，所以手动运行后不会执行。今天最后一个定时任务跑完才会。",
         ["Phone_PowerAfterAuto"] = "现在的设置是只在自动运行后执行，手动运行后不会。",
         ["Phone_PageDownload"] = "下载 OK-Mobile",
+        ["Phone_PageSource"] = "电脑端是开源软件，源代码在",
         ["Phone_PageStep1"] = "安装时如果提示来源未知，选择允许这一次。",
         ["Phone_PageStep2"] = "让手机上的 Tailscale 一直开着。",
         ["Phone_PageStep3"] = "打开 App，点「连接电脑」，填入配对码和这个地址：",

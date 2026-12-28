@@ -20,9 +20,9 @@
 
 > **这是 OK-Manager 的分支，多了「手机连接」**：用手机上的 [OK脚本手机助理（OK-Mobile）](https://github.com/HouV001/ok-mobile) 启动和停止任务、看进度、关游戏、安排计划，见[手机连接](docs/phone.md)。它跟着[官方版](https://github.com/ok-oldking/ok-manager)更新，目前是 v0.1.66。由 HouV001 从 2026 年 12 月起修改和维护，不是官方项目。
 >
-> 这里还没有安装包，要[自己编译](docs/phone.md#自己编译)，编译出来的程序没有代码签名。本页其他下载链接都是官方版，没有手机连接。
+> [**下载带手机连接的版本**](https://github.com/HouV001/ok-manager/releases/latest)。它没有代码签名，安装前请看[说明](docs/phone.md#安装)。本页其他下载链接都是官方版，没有手机连接。
 >
-> This is a fork of OK-Manager with phone access for [OK-Mobile](https://github.com/HouV001/ok-mobile). It is not an official project and has to be [built from source](docs/phone.md#自己编译) for now.
+> This is a fork of OK-Manager with phone access for [OK-Mobile](https://github.com/HouV001/ok-mobile). It is not an official project, and its [downloads](https://github.com/HouV001/ok-manager/releases/latest) are not signed. All other download links on this page lead to the official version.
 
 ## 它能帮你做什么
 
@@ -155,9 +155,9 @@ GitHub 下载慢时，可以从 [Mirror酱](https://mirrorchyan.com/zh/projects?
 
 ## Code signing policy
 
-> 本节说的是[官方版](https://github.com/ok-oldking/ok-manager)。这个分支编译出来的程序没有代码签名，也不使用官方版的证书。
+> 本节说的是[官方版](https://github.com/ok-oldking/ok-manager)。这个分支的程序没有代码签名，也不使用官方版的证书。
 >
-> This section is about the [official builds](https://github.com/ok-oldking/ok-manager). Programs built from this fork are not signed and do not use that certificate.
+> This section is about the [official builds](https://github.com/ok-oldking/ok-manager). The programs of this fork are not signed and do not use that certificate.
 
 Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 

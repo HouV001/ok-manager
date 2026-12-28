@@ -1,0 +1,112 @@
+name: Phone release
+
+# Builds this fork with the phone app inside, installs it on a clean Windows to see that it starts and answers a phone, and
+# keeps the packages. It signs and publishes nothing: the maintainer checks them and releases them by hand (docs/phone.md).
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: The release of OK-Mobile to offer to phones, like v0.6.2
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  APP: ${{ inputs.app }}
+
+jobs:
+  build:
+    name: Build, install and try
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # Side by side, as docs/phone.md says.
+      - uses: actions/checkout@v4
+        with:
+          path: ok-manager
+      - uses: actions/checkout@v4
+        with:
+          repository: HouV001/ok-mobile
+          ref: ${{ inputs.app }}
+          path: ok-mobile
+      - name: Take the released phone app
+        run: gh release download $env:APP --repo HouV001/ok-mobile --pattern ok-mobile.apk --dir ok-mobile/dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: ok-manager/global.json
+      - name: Install Inno Setup
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --yes --no-progress }
+          Invoke-WebRequest -UseBasicParsing -OutFile ok-manager/installer/ChineseSimplified.isl `
+            -Uri 'https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/ChineseSimplified.isl'
+
+      - name: Test and build the packages
+        working-directory: ok-manager
+        run: ./tools/build-release.ps1
+
+      - name: Install it over the official version and see that it starts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          function Install([string]$setup, [string]$more) {
+            $done = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART $more" -Wait -PassThru
+            if ($done.ExitCode) { throw "$setup ended with $($done.ExitCode)" }
+          }
+          # Whoever has the official version keeps its folder, projects and settings.
+          gh release download --repo ok-oldking/ok-manager --pattern 'OK-Manager-*-setup.exe' --dir official
+          Install (Get-Item official/*-setup.exe).FullName '/DIR=C:\okm'
+          "Official: $((Get-Item C:\okm\ScriptManager.App.dll).VersionInfo.ProductVersion)"
+          '{"ThemePreference":"Dark","PhoneAccess":{"Enabled":true,"Port":5181}}' | Set-Content C:\okm\state.json -Encoding utf8
+          Install (Get-Item ok-manager/dist/OK-Manager-*-setup.exe).FullName ''
+
+          [xml]$props = Get-Content -Raw ok-manager/Directory.Build.props
+          $wanted = @($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
+          $found = (Get-Item C:\okm\ScriptManager.App.dll).VersionInfo.ProductVersion
+          if ($found -ne $wanted) { throw "Installed $found instead of $wanted" }
+          foreach ($file in 'ScriptManager.App.exe', 'ScriptManager.Agent.exe', 'phone\ok-mobile.apk', 'phone\icon.png', 'LICENSE') {
+            if (-not (Test-Path "C:\okm\$file")) { throw "Missing after the installation: $file" }
+          }
+
+          # To the app, Tailscale is an adapter of that name with an address from 100.64.0.0/10.
+          $main = (Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Sort-Object RouteMetric | Select-Object -First 1).ifIndex
+          $spare = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and $_.ifIndex -ne $main } | Select-Object -First 1
+          if (-not $spare) { throw 'No second network adapter to play Tailscale' }
+          Rename-NetAdapter -Name $spare.Name -NewName 'Tailscale (pretended)'
+          New-NetIPAddress -InterfaceAlias 'Tailscale (pretended)' -IPAddress 100.64.0.1 -PrefixLength 32 | Out-Null
+
+          $app = Start-Process C:\okm\ScriptManager.App.exe -WorkingDirectory C:\okm -PassThru
+          $page = $null
+          for ($i = 0; $i -lt 40 -and -not $page; $i++) {
+            Start-Sleep 2
+            if ($app.HasExited) { throw "It ended by itself with $($app.ExitCode)" }
+            try { $page = (Invoke-WebRequest http://100.64.0.1:5181/ -UseBasicParsing -TimeoutSec 5).Content } catch { $why = $_.Exception.Message }
+          }
+          Get-ChildItem C:\okm\logs -Filter system-*.log -ErrorAction SilentlyContinue | Get-Content -Encoding utf8 | Select-Object -First 20
+          if (-not $page) { throw "No answer for a phone: $why" }
+          if ($page -notmatch 'OK-Mobile' -or $page -notmatch [regex]::Escape($env:APP.TrimStart('v'))) { throw "Not the page for phones: $page" }
+          Invoke-WebRequest http://100.64.0.1:5181/ok-mobile.apk -OutFile got.apk -UseBasicParsing
+          if ((Get-FileHash got.apk).Hash -ne (Get-FileHash ok-mobile/dist/ok-mobile.apk).Hash) { throw 'Phones would get another app' }
+          if ((Get-Content -Raw C:\okm\state.json | ConvertFrom-Json).ThemePreference -ne 'Dark') { throw 'The settings are gone' }
+          "$found runs, has kept the settings, and offers OK-Mobile $env:APP to phones."
+          Stop-Process -Id $app.Id -Force
+          Start-Sleep 3
+
+          $gone = Start-Process C:\okm\unins000.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($gone.ExitCode) { throw "The uninstaller ended with $($gone.ExitCode)" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: |
+            ok-manager/dist/OK-Manager-*
+            ok-manager/dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14

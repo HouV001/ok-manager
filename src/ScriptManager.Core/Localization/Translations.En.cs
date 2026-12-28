@@ -23,6 +23,7 @@ internal static partial class Translations
         ["About_Subtitle"] = "Version, updates, website and community",
 
         ["About_Version"] = "Version",
+        ["About_Fork"] = "A fork with phone access, maintained by HouV001. Not the official version.",
 
         ["About_LinksTitle"] = "Links",
         ["About_LinkFailed"] = "Could not open this link. Copy it into your browser.\n{0}",
@@ -632,6 +633,7 @@ internal static partial class Translations
         ["Phone_PowerAfterPlans"] = "Not after a manual run today: it follows today's last timed run.",
         ["Phone_PowerAfterAuto"] = "Set to follow automatic runs only, not manual ones.",
         ["Phone_PageDownload"] = "Download OK-Mobile",
+        ["Phone_PageSource"] = "OK-Manager on this PC is open source. Its code is on",
         ["Phone_PageStep1"] = "If your phone warns about unknown sources, allow it this once.",
         ["Phone_PageStep2"] = "Keep Tailscale switched on.",
         ["Phone_PageStep3"] = "Open the app, connect a PC, and enter the pairing code and this address:",

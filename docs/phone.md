@@ -9,6 +9,17 @@
 - 队列和计划里的任务跑完会关闭游戏，接下来还是同一个游戏时不关。可以在电脑的「任务计划」页或手机上关掉。
 - OK 系列的任务失败时，会记下原因，不再当作完成。
 
+## 安装
+
+1. 打开[下载页面](https://github.com/HouV001/ok-manager/releases/latest)，下载 `-setup.exe` 结尾的安装包，运行它。
+2. 它没有代码签名，Windows 可能会提示「Windows 已保护你的电脑」。确认是从上面的页面下载的，再点「更多信息」→「仍要运行」。开着「智能应用控制」的电脑会直接拦下它，用不了这个版本。
+3. 在「设置」里打开「手机连接」，按提示在手机上安装 OK-Mobile 并配对。手机和电脑都要先装好 [Tailscale](https://github.com/HouV001/ok-mobile#tailscale-怎么用)。
+
+- 已经装了官方版的，会装到原来的文件夹，项目和设置都保留。想换回官方版，再运行一次官方的安装包。
+- 以后在「关于」页里更新，更新只来自这个分支。
+- 不想安装的，可以下载 `-full.7z`，解压后运行 `ScriptManager.App.exe`。
+- 安装包由 GitHub 从这里的源代码编译，过程见 [Phone release](https://github.com/HouV001/ok-manager/actions/workflows/phone-release.yml)。校验值在 `SHA256SUMS.txt` 里。
+
 ## 自己编译
 
 需要 64 位 Windows 10 或 Windows 11、Git 和 [.NET 10 SDK](https://dotnet.microsoft.com/)。
@@ -21,9 +32,7 @@ powershell -ExecutionPolicy Bypass -File tools\build-release.ps1 -Stage Publish 
 
 编译好的程序在 `dist\publish` 文件夹里。把整个文件夹移到想放的地方，再运行里面的 `ScriptManager.App.exe`，项目和设置都会存在那里。
 
-- 编译出来的程序没有代码签名，Windows 可能会提示风险；开着「智能应用控制」时打不开。官方版的签名只用于官方版。
-- 不要在「关于」页里更新，那会换成没有手机连接的官方版。要更新时，运行 `git pull`，再编译一次。
-- 手机上的 App 从 [OK-Mobile 的下载页面](https://github.com/HouV001/ok-mobile/releases/latest)下载。
+手机上的 App 从 [OK-Mobile 的下载页面](https://github.com/HouV001/ok-mobile/releases/latest)下载。
 
 ## 代码在哪
 
@@ -95,3 +104,12 @@ powershell -ExecutionPolicy Bypass -File tools\build-release.ps1 -Stage Publish 
 | `getLog` | 每个项目最近 400 行日志 |
 | `setPower` / `cancelPower` | `SelectedPowerAction` / `PowerCountdownVm.CancelIfActive` |
 | `getRuns` / `getRunPicture` | `RunHistoryStoreService.Load` / 该次报告里最后一张截图 |
+
+## 发布
+
+1. 合并官方版的新版本，跑一遍测试。
+2. 在 `Directory.Build.props` 里改版本，格式是 `官方版本-phone.N`，例如 `0.1.66-phone.1`。在两份更新日志顶部写上这一版。
+3. 推送以后，在 GitHub 上手动运行 [Phone release](https://github.com/HouV001/ok-manager/actions/workflows/phone-release.yml)，填上要带的 OK-Mobile 版本。它会测试、打包，再在干净的 Windows 上真的装一遍。
+4. 下载它做好的安装包，核对校验值，用自己的帐号发布，标签是 `v官方版本-phone.N`。不要勾选预发布，否则「关于」页里看不到更新。
+
+官方版的发布流程（`build.yml`、签名、Mirror酱）只属于官方版，这里不使用。

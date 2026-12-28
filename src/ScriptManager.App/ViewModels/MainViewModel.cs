@@ -135,7 +135,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _appDiscovery = new InstalledAppDiscoveryService();
         _gameDiscovery = new GameDiscoveryService();
         EmulatorVm = new EmulatorViewModel(_emulatorManager, msg => StatusBarText = msg, StateStore, AppState);
-        _appUpdateService = new AppUpdateService(Paths, _gitHubReleaseService, _mirrorChyanService);
+        _appUpdateService = new AppUpdateService(Paths, _gitHubReleaseService, _mirrorChyanService, fromMirrorChyan: false);
         _appUpdateService.Log = message => _logHub.LogInfo("system", message, "更新");
         SettingsVm = new SettingsViewModel(StateStore, AppState, _appUpdateService);
         AboutVm = new AboutViewModel(StateStore, AppState, _appUpdateService, _logHub);

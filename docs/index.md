@@ -55,7 +55,7 @@
 
 ## 代码签名政策 (Code signing policy)
 
-> 本节说的是[官方版](https://github.com/ok-oldking/ok-manager)。这个分支编译出来的程序没有代码签名，也不使用官方版的证书。
+> 本节说的是[官方版](https://github.com/ok-oldking/ok-manager)。这个分支的程序没有代码签名，也不使用官方版的证书。
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 

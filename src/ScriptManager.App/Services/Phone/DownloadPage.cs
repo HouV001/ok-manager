@@ -16,10 +16,12 @@ internal static class DownloadPage
             body{margin:0;background:#1f4fd6;color:#fff;font:17px/1.6 "Noto Sans SC","PingFang SC","Microsoft YaHei UI",sans-serif}
             main{max-width:460px;margin:auto;padding:40px 24px}img{width:112px;display:block;border-radius:26px}h1{font-size:32px;line-height:1.2;margin:16px 0 4px}p{margin:0;opacity:.8}
             a{display:block;margin:24px 0;padding:18px;border-radius:18px;background:#fff;color:#17389a;font-size:19px;font-weight:700;text-align:center;text-decoration:none}
-            ol{padding-left:22px;margin:0}li{margin:10px 0}b{font-size:20px}</style>
+            ol{padding-left:22px;margin:0}li{margin:10px 0}b{font-size:20px}
+            footer{margin-top:32px;font-size:14px;opacity:.8}footer a{display:inline;margin:0;padding:0;background:none;color:inherit;font:inherit;text-decoration:underline}</style>
             <main><img src="/icon.png" alt=""><h1>OK-Mobile</h1>{{version}}<a href="/ok-mobile.apk">{{T("Phone_PageDownload")}}</a>
             <ol><li>{{T("Phone_PageStep1")}}</li><li>{{T("Phone_PageStep2")}}</li>
-            <li>{{T("Phone_PageStep3")}} <b>{{WebUtility.HtmlEncode(address)}}</b></li></ol></main></html>
+            <li>{{T("Phone_PageStep3")}} <b>{{WebUtility.HtmlEncode(address)}}</b></li></ol>
+            <footer>{{T("Phone_PageSource")}} <a href="{{ViewModels.AboutViewModel.GitHubUrl}}">GitHub</a> · AGPL-3.0</footer></main></html>
             """;
     }
 }

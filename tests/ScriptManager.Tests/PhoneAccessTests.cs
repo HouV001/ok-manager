@@ -323,7 +323,9 @@ public sealed class PhoneServerTests : IAsyncLifetime
     {
         var reply = await AskAsync(HttpMethod.Post, "/v1/pair", new { code = "000000", name = "x" }, change: r => r.Headers.TryAddWithoutValidation("Accept-Language", languages));
         Assert.Contains(expected, reply.Body.GetProperty("error").GetString());
-        Assert.Contains($"lang=\"{(languages.Length > 8 ? "zh-Hant" : languages)}\"", await PageAsync(languages));
+        var page = await PageAsync(languages);
+        Assert.Contains($"lang=\"{(languages.Length > 8 ? "zh-Hant" : languages)}\"", page);
+        Assert.Contains("href=\"https://github.com/HouV001/ok-manager\"", page); // Whoever uses it over a network may see its source.
     }
 
     private async Task<string> PageAsync(string languages)

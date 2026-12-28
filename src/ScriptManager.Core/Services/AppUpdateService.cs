@@ -89,7 +89,8 @@ public sealed record AppUpdatePackage(string Name, string Url, long Size, string
 /// </summary>
 public sealed class AppUpdateService : IDisposable
 {
-    public const string DefaultRepo = "ok-oldking/ok-manager";
+    /// <summary>This fork. The releases of the original have no phone access, so updating to one would take it away.</summary>
+    public const string DefaultRepo = "HouV001/ok-manager";
     public const string DefaultMirrorChyanResourceId = "ok-manager";
     public const string UpdatePackagePattern = "OK-Manager-*-update.7z";
     public const string FullPackagePattern = "OK-Manager-*-full.7z";
@@ -114,23 +115,27 @@ public sealed class AppUpdateService : IDisposable
     private readonly bool _ownsHttpClient;
     private readonly string _repo;
     private readonly string _mirrorChyanResourceId;
+    private readonly bool _fromMirrorChyan;
 
     /// <summary>Where the updater says what it did (range requests, fallbacks); the app sends it to its log.</summary>
     public Action<string>? Log { get; set; }
 
+    /// <param name="fromMirrorChyan">Whether Mirror酱 has updates of this app. It only has those of the original.</param>
     public AppUpdateService(
         AppPaths paths,
         GitHubReleaseService gitHub,
         MirrorChyanService? mirrorChyan = null,
         HttpClient? httpClient = null,
         string repo = DefaultRepo,
-        string mirrorChyanResourceId = DefaultMirrorChyanResourceId)
+        string mirrorChyanResourceId = DefaultMirrorChyanResourceId,
+        bool fromMirrorChyan = true)
     {
         _paths = paths;
         _gitHub = gitHub;
         _mirrorChyan = mirrorChyan;
         _repo = repo;
         _mirrorChyanResourceId = mirrorChyanResourceId;
+        _fromMirrorChyan = fromMirrorChyan;
         if (httpClient is not null)
         {
             _http = httpClient;
@@ -165,7 +170,7 @@ public sealed class AppUpdateService : IDisposable
     {
         currentVersion ??= CurrentVersion;
 
-        if (_mirrorChyan is { HasCdk: true })
+        if (_fromMirrorChyan && _mirrorChyan is { HasCdk: true })
         {
             try
             {
@@ -227,7 +232,7 @@ public sealed class AppUpdateService : IDisposable
             throw new InvalidOperationException("Mirror酱 未返回下载地址，请确认 CDK 有效且属于该资源。");
         }
 
-        return update;
+        return _fromMirrorChyan ? update : null;
     }
 
     private DownloadSource CreateMirrorChyanSource() => new()
