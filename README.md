@@ -170,9 +170,9 @@ Only the OK-Manager app, child session agent, first-party libraries and installe
 
 ### 隐私政策 (Privacy policy)
 
-本程序不会收集或上传任何个人数据或使用统计。它只在以下情况访问网络：检查与下载 OK脚本管家及你所选项目的更新（GitHub、Mirror酱），你自行配置的通知（发往你选择的邮件服务器或推送服务，如企业微信、钉钉、飞书、Discord、Bark、Server酱、PushPlus），以及你打开「手机连接」后与你配对的手机通信（经过 Tailscale，把运行状态、画面、日志和记录发给手机，并接受它的操作）。「手机连接」默认关闭。
+本程序不会收集或上传任何个人数据或使用统计。它只在以下情况访问网络：检查与下载 OK脚本管家及你所选项目的更新（GitHub、Mirror酱），你自行配置的通知（发往你选择的邮件服务器或推送服务，如企业微信、钉钉、飞书、Discord、Bark、Server酱、PushPlus），以及你打开「手机连接」后与你配对的手机和浏览器通信（经过 Tailscale，把运行状态、画面、日志和记录发给它们，并接受它们的操作）。「手机连接」默认关闭。
 
-This program does not collect or upload any personal data or usage statistics. It only connects to the network to check for and download updates of OK-Manager and the projects you choose (GitHub, MirrorChyan), to send notifications you set up yourself, through the mail server or push service you choose (such as WeCom, DingTalk, Feishu, Discord, Bark, ServerChan or PushPlus), and, once you turn on phone access, to talk to the phones you have paired (over Tailscale: it sends them the state, pictures, logs and history of your runs, and carries out what they ask for). Phone access is off by default.
+This program does not collect or upload any personal data or usage statistics. It only connects to the network to check for and download updates of OK-Manager and the projects you choose (GitHub, MirrorChyan), to send notifications you set up yourself, through the mail server or push service you choose (such as WeCom, DingTalk, Feishu, Discord, Bark, ServerChan or PushPlus), and, once you turn on phone access, to talk to the phones and browsers you have paired (over Tailscale: it sends them the state, pictures, logs and history of your runs, and carries out what they ask for). Phone access is off by default.
 
 ## 许可证 (License)
 

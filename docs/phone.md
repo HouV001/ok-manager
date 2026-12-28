@@ -1,6 +1,6 @@
 # 手机连接
 
-用手机控制 OK-Manager。App 是另一个项目 [OK脚本手机助理（OK-Mobile）](https://github.com/HouV001/ok-mobile)，这里说明电脑端。两者之间的约定和安全措施见 [OK-Mobile 的 PROTOCOL.md](https://github.com/HouV001/ok-mobile/blob/main/docs/PROTOCOL.md)。
+用手机控制 OK-Manager：装 App，或者直接用浏览器打开电脑的网址。界面都来自另一个项目 [OK脚本手机助理（OK-Mobile）](https://github.com/HouV001/ok-mobile)，这里说明电脑端。两者之间的约定和安全措施见 [OK-Mobile 的 PROTOCOL.md](https://github.com/HouV001/ok-mobile/blob/main/docs/PROTOCOL.md)。
 
 默认关闭。在「设置 → 手机连接」里打开后，只在这台电脑的 Tailscale 地址上监听。
 
@@ -16,10 +16,10 @@
 
 1. 打开[下载页面](https://github.com/HouV001/ok-manager/releases/latest)，下载 `-setup.exe` 结尾的安装包，运行它。
 2. 它没有代码签名，Windows 可能会提示「Windows 已保护你的电脑」。确认是从上面的页面下载的，再点「更多信息」→「仍要运行」。开着「智能应用控制」的电脑会直接拦下它，用不了这个版本。
-3. 在「设置」里打开「手机连接」，按提示在手机上安装 OK-Mobile 并配对。手机和电脑都要先装好 [Tailscale](https://github.com/HouV001/ok-mobile#tailscale-怎么用)。
+3. 在「设置」里打开「手机连接」。安卓手机可以安装 OK-Mobile，iPhone、平板和别的电脑用浏览器打开那里的网址，再填上配对码。手机和电脑都要先装好 [Tailscale](https://github.com/HouV001/ok-mobile#tailscale-怎么用)。
 
 - 已经装了官方版的，会装到原来的文件夹，项目和设置都保留。想换回官方版，再运行一次官方的安装包。
-- 以后在「关于」页里更新，更新只来自这个分支。
+- 以后在「关于」页里更新，更新只来自这个分支。那里也写着现在是哪一版：`v0.1.66-phone.3` 的前半是所基于的官方版本，后半是这个分支的第几版。
 - 不想安装的，可以下载 `-full.zip`，解压后运行 `ScriptManager.App.exe`。
 - 安装包由 GitHub 从这里的源代码编译，过程见 [Phone release](https://github.com/HouV001/ok-manager/actions/workflows/phone-release.yml)。校验值在 `SHA256SUMS.txt` 里。
 
@@ -41,7 +41,8 @@ powershell -ExecutionPolicy Bypass -File tools\build-release.ps1 -Stage Publish 
 
 | 文件 | 内容 |
 |---|---|
-| `ScriptManager.App/Services/Phone/PhoneServer.cs` | 网络入口，以及手机浏览器看到的下载页 |
+| `ScriptManager.App/Services/Phone/PhoneServer.cs` | 网络入口：配对、状态、操作 |
+| `ScriptManager.App/Services/Phone/PhoneWeb.cs`、`DownloadPage.cs` | 给浏览器用的网页，App 的下载页 |
 | `ScriptManager.App/Services/Phone/PhoneBridge.cs` | 有手机在等时反复读取状态，变了就发出去 |
 | `ScriptManager.App/Services/Phone/PhoneAccessService.cs` | 跟着 Tailscale 的地址开关服务 |
 | `ScriptManager.App/ViewModels/MainViewModel.Phone.cs`、`…PhoneProjects.cs`、`…PhonePlans.cs` | 手机能看到什么、能做什么，都走界面按钮用的入口 |
@@ -58,9 +59,9 @@ powershell -ExecutionPolicy Bypass -File tools\build-release.ps1 -Stage Publish 
 
 配对的手机存在 `state.json` 的 `PhoneAccess` 里，只有密钥的哈希值。
 
-## 让手机从电脑下载 App
+## 网页和 App 从哪里来
 
-编译时，把旁边 `ok-mobile` 文件夹里的 `dist/ok-mobile.apk` 一起放进 `phone` 文件夹，手机就能从电脑下载。放在别处时，用 `-p:OkMobileDir=<文件夹>` 指定；没有时照样能编译，只是不提供下载。
+编译时，会把旁边 `ok-mobile` 文件夹里的 `web` 和 `dist/ok-mobile.apk` 一起放进 `phone` 文件夹：前一个给浏览器直接用，后一个供手机下载。放在别处时，用 `-p:OkMobileDir=<文件夹>` 指定。没有时照样能编译，电脑的网址就只会带人去 OK-Mobile 的下载页面。
 
 ## 状态从哪里取
 
@@ -114,6 +115,6 @@ powershell -ExecutionPolicy Bypass -File tools\build-release.ps1 -Stage Publish 
 1. 合并官方版的新版本，跑一遍测试。
 2. 在 `Directory.Build.props` 里改版本，格式是 `官方版本-phone.N`，例如 `0.1.66-phone.1`。在两份更新日志顶部写上这一版。
 3. 推送以后，在 GitHub 上手动运行 [Phone release](https://github.com/HouV001/ok-manager/actions/workflows/phone-release.yml)，填上要带的 OK-Mobile 版本。它会测试、打包，再在干净的 Windows 上真的装一遍。
-4. 下载它做好的安装包，核对校验值，用自己的帐号发布，标签是 `v官方版本-phone.N`。不要勾选预发布，否则「关于」页里看不到更新。
+4. 下载它做好的安装包，核对校验值，用自己的帐号发布，标签是 `v官方版本-phone.N`，说明里写上带的是哪一版 OK-Mobile。不要勾选预发布，否则「关于」页里看不到更新。
 
 官方版的发布流程（`build.yml`、签名、Mirror酱）只属于官方版，这里不使用。

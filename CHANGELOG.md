@@ -3,6 +3,10 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.66-phone.3 (2026-12-28)
+- Works without the app, too: open the address shown under phone access in the browser of a phone, a tablet or another computer, and enter the pairing code.
+- When a phone downloads the app from the PC, the file has its version in its name.
+
 ## v0.1.66-phone.2 (2026-12-28)
 - Phone access now says where to get the phone app: github.com/HouV001/ok-mobile.
 - When OK-Manager was built without the phone app, its download page leads there, too.

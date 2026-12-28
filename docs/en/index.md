@@ -64,7 +64,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 
 Only the OK-Manager app, child session agent, first-party libraries and installer built from this repository by GitHub Actions are eligible for signing. Release signing requires manual approval. Builds signed with the self-signed test certificate stay in Actions.
 
-**Privacy policy:** This program does not collect or upload any personal data or usage statistics. It only connects to the network to check for and download updates of OK-Manager and the projects you choose (GitHub, MirrorChyan), to send notifications you set up yourself, through the mail server or push service you choose (such as WeCom, DingTalk, Feishu, Discord, Bark, ServerChan or PushPlus), and, once you turn on phone access, to talk to the phones you have paired (over Tailscale: it sends them the state, pictures, logs and history of your runs, and carries out what they ask for). Phone access is off by default.
+**Privacy policy:** This program does not collect or upload any personal data or usage statistics. It only connects to the network to check for and download updates of OK-Manager and the projects you choose (GitHub, MirrorChyan), to send notifications you set up yourself, through the mail server or push service you choose (such as WeCom, DingTalk, Feishu, Discord, Bark, ServerChan or PushPlus), and, once you turn on phone access, to talk to the phones and browsers you have paired (over Tailscale: it sends them the state, pictures, logs and history of your runs, and carries out what they ask for). Phone access is off by default.
 
 ## License
 
