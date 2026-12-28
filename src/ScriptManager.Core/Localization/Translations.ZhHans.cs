@@ -642,7 +642,6 @@ internal static partial class Translations
         ["Main_ClosingGame"] = "正在关闭「{0}」",
         ["Main_GameLeftOpen"] = "已完成，但「{0}」没能关闭",
         ["Phone_NoGame"] = "电脑上没有这个游戏。",
-        ["Phone_GameNotOpen"] = "游戏没有在运行。",
         ["Phone_GameStubborn"] = "没能关闭，请到电脑上看一下。",
         ["Phone_NoSource"] = "这个项目只能在电脑上安装。",
         ["Phone_Installing"] = "已经在安装了。",

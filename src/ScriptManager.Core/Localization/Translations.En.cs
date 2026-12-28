@@ -642,7 +642,6 @@ internal static partial class Translations
         ["Main_ClosingGame"] = "Closing {0}",
         ["Main_GameLeftOpen"] = "Done, but {0} could not be closed",
         ["Phone_NoGame"] = "This PC does not know that game.",
-        ["Phone_GameNotOpen"] = "The game is not running.",
         ["Phone_GameStubborn"] = "It could not be closed. Please have a look at the PC.",
         ["Phone_NoSource"] = "This project can only be installed at the PC.",
         ["Phone_Installing"] = "It is being installed already.",

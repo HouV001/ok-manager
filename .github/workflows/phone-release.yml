@@ -55,6 +55,15 @@ jobs:
         working-directory: ok-manager
         run: ./tools/build-release.ps1
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: |
+            ok-manager/dist/OK-Manager-*
+            ok-manager/dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Install it over the official version and see that it starts
         env:
           GH_TOKEN: ${{ github.token }}
@@ -81,10 +90,13 @@ jobs:
 
           # To the app, Tailscale is an adapter of that name with an address from 100.64.0.0/10.
           $main = (Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Sort-Object RouteMetric | Select-Object -First 1).ifIndex
-          $spare = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and $_.ifIndex -ne $main } | Select-Object -First 1
-          if (-not $spare) { throw 'No second network adapter to play Tailscale' }
-          Rename-NetAdapter -Name $spare.Name -NewName 'Tailscale (pretended)'
-          New-NetIPAddress -InterfaceAlias 'Tailscale (pretended)' -IPAddress 100.64.0.1 -PrefixLength 32 | Out-Null
+          $usable = Get-NetIPInterface -AddressFamily IPv4 -ConnectionState Connected | Where-Object InterfaceAlias -notlike 'Loopback*'
+          $usable | Format-Table ifIndex, InterfaceAlias, Dhcp | Out-String
+          $adapter = @(@($usable | Where-Object ifIndex -ne $main) + @($usable | Where-Object ifIndex -eq $main))[0].ifIndex
+          # The adapter of the runner itself has to keep the address it was given.
+          if ($adapter -eq $main) { netsh interface ipv4 set interface $main dhcpstaticipcoexistence=enabled }
+          Get-NetAdapter -InterfaceIndex $adapter | Rename-NetAdapter -NewName 'Tailscale (pretended)'
+          New-NetIPAddress -InterfaceIndex $adapter -IPAddress 100.64.0.1 -PrefixLength 32 | Out-Null
 
           $app = Start-Process C:\okm\ScriptManager.App.exe -WorkingDirectory C:\okm -PassThru
           $page = $null
@@ -105,12 +117,3 @@ jobs:
 
           $gone = Start-Process C:\okm\unins000.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if ($gone.ExitCode) { throw "The uninstaller ended with $($gone.ExitCode)" }
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: packages
-          path: |
-            ok-manager/dist/OK-Manager-*
-            ok-manager/dist/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 14
