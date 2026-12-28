@@ -1,6 +1,6 @@
 # 手机连接
 
-用手机控制 OK-Manager。App 是另一个项目 [ok-mobile](https://github.com/HouV001/ok-mobile)，这里说明电脑端。两者之间的约定和安全措施见 [ok-mobile 的 PROTOCOL.md](https://github.com/HouV001/ok-mobile/blob/main/docs/PROTOCOL.md)。
+用手机控制 OK-Manager。App 是另一个项目 [OK脚本手机助理（OK-Mobile）](https://github.com/HouV001/ok-mobile)，这里说明电脑端。两者之间的约定和安全措施见 [OK-Mobile 的 PROTOCOL.md](https://github.com/HouV001/ok-mobile/blob/main/docs/PROTOCOL.md)。
 
 默认关闭。在「设置 → 手机连接」里打开后，只在这台电脑的 Tailscale 地址上监听。
 
@@ -23,7 +23,7 @@ powershell -ExecutionPolicy Bypass -File tools\build-release.ps1 -Stage Publish 
 
 - 编译出来的程序没有代码签名，Windows 可能会提示风险；开着「智能应用控制」时打不开。官方版的签名只用于官方版。
 - 不要在「关于」页里更新，那会换成没有手机连接的官方版。要更新时，运行 `git pull`，再编译一次。
-- 手机上的 App 从 [ok-mobile 的下载页面](https://github.com/HouV001/ok-mobile/releases/latest)下载。
+- 手机上的 App 从 [OK-Mobile 的下载页面](https://github.com/HouV001/ok-mobile/releases/latest)下载。
 
 ## 代码在哪
 

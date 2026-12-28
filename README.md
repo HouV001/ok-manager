@@ -18,11 +18,11 @@
 
 </div>
 
-> **这是 OK-Manager 的分支，多了「手机连接」**：用手机上的 [ok-mobile](https://github.com/HouV001/ok-mobile) 启动和停止任务、看进度、关游戏、安排计划，见[手机连接](docs/phone.md)。它跟着[官方版](https://github.com/ok-oldking/ok-manager)更新，目前是 v0.1.66。由 HouV001 从 2026 年 12 月起修改和维护，不是官方项目。
+> **这是 OK-Manager 的分支，多了「手机连接」**：用手机上的 [OK脚本手机助理（OK-Mobile）](https://github.com/HouV001/ok-mobile) 启动和停止任务、看进度、关游戏、安排计划，见[手机连接](docs/phone.md)。它跟着[官方版](https://github.com/ok-oldking/ok-manager)更新，目前是 v0.1.66。由 HouV001 从 2026 年 12 月起修改和维护，不是官方项目。
 >
 > 这里还没有安装包，要[自己编译](docs/phone.md#自己编译)，编译出来的程序没有代码签名。本页其他下载链接都是官方版，没有手机连接。
 >
-> This is a fork of OK-Manager with phone access for [ok-mobile](https://github.com/HouV001/ok-mobile). It is not an official project and has to be [built from source](docs/phone.md#自己编译) for now.
+> This is a fork of OK-Manager with phone access for [OK-Mobile](https://github.com/HouV001/ok-mobile). It is not an official project and has to be [built from source](docs/phone.md#自己编译) for now.
 
 ## 它能帮你做什么
 
