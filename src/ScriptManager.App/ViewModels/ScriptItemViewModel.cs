@@ -314,6 +314,12 @@ public partial class ScriptItemViewModel : ViewModelBase
     }
 
     public string CardTitle => CardName.Title;
+
+    /// <summary>The game in the project's name; null when the name does not say.</summary>
+    public string? GameName => CardName.Game;
+
+    /// <summary>When the current run started; null while the project is not running.</summary>
+    public DateTimeOffset? RunningSince { get; private set; }
     public string CardSubtitle => !IsInstalled && !IsBusy ? StatusBadgeText
         : IsLoadingMarch7thTasks ? Loc.Get("Scripts_LoadingTasks")
         : StatusMessage == Loc.Get("Common_Ready") ? CardName.Game ?? StatusMessage : StatusMessage;
@@ -706,6 +712,8 @@ public partial class ScriptItemViewModel : ViewModelBase
 
     partial void OnRunStateChanged(ScriptRunState oldValue, ScriptRunState newValue)
     {
+        RunningSince = newValue == ScriptRunState.Running ? DateTimeOffset.Now
+            : newValue == ScriptRunState.Stopping ? RunningSince : null;
         // Instances/profiles are made in the launcher itself (e.g. after 打开): list them again once it stops running.
         if (oldValue == ScriptRunState.Running && newValue != ScriptRunState.Running &&
             IsInstalled && !HasOneTimeTasks &&

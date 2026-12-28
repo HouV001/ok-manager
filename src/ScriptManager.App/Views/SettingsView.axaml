@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ScriptManager.App.ViewModels"
              xmlns:loc="using:ScriptManager.Core.Localization"
+             xmlns:views="using:ScriptManager.App.Views"
              x:Class="ScriptManager.App.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
 
@@ -41,6 +42,9 @@
                               SelectedItem="{Binding SelectedTheme}" />
                 </Grid>
             </Border>
+
+            <!-- 手机连接 -->
+            <views:PhoneAccessView DataContext="{Binding PhoneAccess}" />
 
             <!-- 运行报告 -->
             <Border Classes="card">

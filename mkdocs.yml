@@ -44,10 +44,12 @@ nav:
       - 下载与安装: getting-started.md
       - 队列与运行位置: queue.md
       - 子会话: child-session.md
+      - 手机连接: phone.md
       - 常见问题: faq.md
   - English:
       - Home: en/index.md
       - Download and Install: en/getting-started.md
       - Queue and Run Targets: en/queue.md
       - Child Session: en/child-session.md
+      - Phone Access: en/phone.md
       - FAQ: en/faq.md

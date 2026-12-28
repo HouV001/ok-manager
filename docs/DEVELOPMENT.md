@@ -54,6 +54,10 @@ dotnet test ScriptManager.sln
 dotnet run --project src/ScriptManager.App/ScriptManager.App.csproj
 ```
 
+### 手机连接的网页
+
+「[手机连接](phone.md)」的网页在单独的项目 [OK-Mobile](https://github.com/HouV001/ok-mobile) 里维护，和它的安卓 App 是同一份。编译时如果旁边的 `ok-mobile/web` 存在，就会放进程序的 `phone` 文件夹；也可以用 `-p:OkMobileDir=<文件夹>` 指定位置。没有时照样能编译，只是没有网页，App 仍然可以连接。`build.yml` 固定使用其中一个提交，更新网页时改那里的 `ref`。
+
 ### Mirror 酱在线测试
 
 使用项目维护者提供的专用测试 CDK 进行 Mirror 酱在线检查和测试下载不会产生费用。请将密钥保存在仓库根目录下 `mirrorchyan.local.json` 的 `cdk` 字段中。Git 已忽略该文件。请勿提交密钥或临时下载链接，也不要将其写入日志。

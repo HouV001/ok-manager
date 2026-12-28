@@ -85,7 +85,11 @@ public sealed partial class RunMonitor : IDisposable
             GameWindow = manifest.GameWindow,
             OnStarted = mode == ExecutionSessionMode.ChildSession && MaaEndStartup.AppliesTo(manifest.Id, manifest.Arguments ?? "")
                 ? StartSilenceTimer : null,
-            OnFrame = AddFrame
+            OnFrame = frame =>
+            {
+                AddFrame(frame);
+                FrameSaved?.Invoke(frame, Path.Combine(reportDirectory, "frames", frame.FileName));
+            }
         };
 
         _logs.EntryLogged += OnEntryLogged;
@@ -99,6 +103,9 @@ public sealed partial class RunMonitor : IDisposable
     public string ReportDirectory { get; }
     public DateTimeOffset StartedAt { get; }
     public RunCapture Capture { get; }
+
+    /// <summary>Raised from a background thread with the full path of every saved screenshot.</summary>
+    public event Action<RunFrame, string>? FrameSaved;
 
     public IReadOnlyList<RunIssue> Issues
     {

@@ -907,5 +907,38 @@ internal static partial class Translations
         ["Sched_SkippedEmptyLog"] = "已跳过 {0} 的定时运行：队列为空。",
         ["Sched_SkippedDoneLog"] = "已跳过 {0} 的定时运行：队列中的项目今天都已完成。",
         ["Sched_TriggeredLog"] = "开始定时运行队列（{0}）。",
+
+        // Phones and browsers
+        ["Phone_Title"] = "手机连接",
+        ["Phone_Desc"] = "用手机查看和控制这台电脑上的项目。手机和电脑都要安装 Tailscale，并登录同一个账户。",
+        ["Phone_AppSite"] = "手机 App（OK-Mobile）的下载和使用说明：",
+        ["Phone_Listening"] = "可以连接。",
+        ["Phone_NoTailscale"] = "Tailscale 没有连上，手机找不到这台电脑。请先打开 Tailscale 并登录。",
+        ["Phone_Failed"] = "无法接受手机连接：{0}",
+        ["Phone_PortInUse"] = "端口 {0} 正被别的程序占用。关掉那个程序后，这里会自动恢复。",
+        ["Phone_Address"] = "电脑地址",
+        ["Phone_Code"] = "配对码",
+        ["Phone_CodeHint"] = "在 OK-Mobile 里点「连接电脑」，填入地址和配对码。{0} 后失效，只能用一次。",
+        ["Phone_WebHint"] = "不装 App 也能用：在手机、平板或别的电脑上，用浏览器打开这个网址，再填配对码。",
+        ["Phone_Add"] = "添加手机",
+        ["Phone_NewCode"] = "换一个配对码",
+        ["Phone_Connected"] = "{0} 已配对。",
+        ["Phone_AddedOn"] = "{0} 添加",
+        ["Phone_Unnamed"] = "手机",
+        ["Phone_RemoveTitle"] = "移除手机？",
+        ["Phone_RemoveMessage"] = "「{0}」马上就不能再控制这台电脑。要再用，需要重新配对。",
+        ["Phone_PairNoCode"] = "配对码已经失效。请在电脑上点「添加手机」，换一个新的。",
+        ["Phone_PairWrong"] = "配对码不对，还可以试 {0} 次。",
+        ["Phone_PairTooMany"] = "配对码输错太多次，已经作废。请在电脑上换一个新的。",
+        ["Phone_Forgotten"] = "电脑不认识这部手机。请重新配对。",
+        ["Phone_UnknownCommand"] = "电脑不认识这个操作。",
+        ["Phone_NoProject"] = "电脑上没有这个项目。",
+        ["Phone_Busy"] = "有任务正在运行，结束后才能启动。",
+        ["Phone_QueueEmpty"] = "队列是空的。",
+        ["Phone_QueueNotRunning"] = "队列没有在运行。",
+        ["Phone_NotRunning"] = "这个项目没有在运行。",
+        ["Phone_NoPicture"] = "没有画面。",
+        ["Phone_NotInstalled"] = "还没有安装",
+        ["Phone_ChildSignIn"] = "子会话还没有保存密码。可以把运行位置改成主桌面，或者在电脑的「子会话」页连接一次，并勾选「记住我的凭据」。",
     };
 }

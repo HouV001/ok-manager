@@ -45,6 +45,7 @@ Your script is not listed? [Add it as a custom script](getting-started.md#add-a-
 | [Download and install](getting-started.md) | Requirements, install, quick start, custom scripts |
 | [Queue and run targets](queue.md) | The queue, run targets, run timeout, scheduling, emulators, run reports |
 | [Child session](child-session.md) | First connection, signing in, preview and game mouse, GPU |
+| [Phone Access](phone.md) | See progress, start and stop from a phone or a browser |
 | [FAQ](faq.md) | Downloads and updates, a queue that does nothing or gets stuck, child session problems, reporting a problem |
 
 ## Feedback and contributing
@@ -62,7 +63,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 
 Only the OK-Manager app, child session agent, first-party libraries and installer built from this repository by GitHub Actions are eligible for signing. Release signing requires manual approval. Builds signed with the self-signed test certificate stay in Actions.
 
-**Privacy policy:** This program does not collect or upload any personal data or usage statistics. It only connects to the network to check for and download updates of OK-Manager and the projects you choose (GitHub, MirrorChyan), and to send notifications you set up yourself, through the mail server or push service you choose (such as WeCom, DingTalk, Feishu, Discord, Bark, ServerChan or PushPlus).
+**Privacy policy:** This program does not collect or upload any personal data or usage statistics. It only connects to the network to check for and download updates of OK-Manager and the projects you choose (GitHub, MirrorChyan), to send notifications you set up yourself, through the mail server or push service you choose (such as WeCom, DingTalk, Feishu, Discord, Bark, ServerChan or PushPlus), and, while you have phone access turned on, to talk to the phones and browsers you have paired (over Tailscale: it sends them the state, pictures, logs and history of your runs, and carries out what they ask for). Phone access is off by default.
 
 ## License
 

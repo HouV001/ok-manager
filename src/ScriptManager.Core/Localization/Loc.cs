@@ -80,6 +80,13 @@ public sealed class Loc : INotifyPropertyChanged
         return args.Length == 0 ? template : string.Format(CultureInfo.CurrentCulture, template, args);
     }
 
+    /// <summary>As <see cref="Format(string, object[])"/>, for somebody who reads another language than this app shows.</summary>
+    public static string Format(AppLanguage language, string key, params object?[] args)
+    {
+        var template = Get(key, language);
+        return args.Length == 0 ? template : string.Format(CultureInfo.CurrentCulture, template, args);
+    }
+
     public static IReadOnlyCollection<string> GetKeys(AppLanguage language)
         => Translations.GetTable(language).Keys.ToArray();
 

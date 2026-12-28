@@ -907,5 +907,38 @@ internal static partial class Translations
         ["Sched_SkippedEmptyLog"] = "Scheduled run at {0} skipped: the queue is empty.",
         ["Sched_SkippedDoneLog"] = "Scheduled run at {0} skipped: every queued project has already finished today.",
         ["Sched_TriggeredLog"] = "Starting the scheduled queue run ({0}).",
+
+        // Phones and browsers
+        ["Phone_Title"] = "Phone access",
+        ["Phone_Desc"] = "See and control this PC's projects from your phone. Both need Tailscale, signed in to the same account.",
+        ["Phone_AppSite"] = "Get the phone app (OK-Mobile) and its guide:",
+        ["Phone_Listening"] = "Ready for your phone.",
+        ["Phone_NoTailscale"] = "Tailscale is not connected, so phones cannot find this PC. Open Tailscale and sign in.",
+        ["Phone_Failed"] = "Cannot accept phones: {0}",
+        ["Phone_PortInUse"] = "Another program is using port {0}. This starts by itself once that program is closed.",
+        ["Phone_Address"] = "PC address",
+        ["Phone_Code"] = "Pairing code",
+        ["Phone_CodeHint"] = "In OK-Mobile on your phone, choose to connect a PC, then enter the address and code. Works once, for {0} more.",
+        ["Phone_WebHint"] = "It works without the app, too. On a phone, a tablet or another computer, open this address in a browser and enter the code.",
+        ["Phone_Add"] = "Add a phone",
+        ["Phone_NewCode"] = "New code",
+        ["Phone_Connected"] = "{0} is paired.",
+        ["Phone_AddedOn"] = "Added {0}",
+        ["Phone_Unnamed"] = "Phone",
+        ["Phone_RemoveTitle"] = "Remove phone?",
+        ["Phone_RemoveMessage"] = "{0} loses access to this PC at once. To use it again, pair it again.",
+        ["Phone_PairNoCode"] = "The code no longer works. Choose “Add a phone” on the PC for a new one.",
+        ["Phone_PairWrong"] = "Wrong code. {0} tries left.",
+        ["Phone_PairTooMany"] = "Too many wrong codes. Make a new one on the PC.",
+        ["Phone_Forgotten"] = "This PC does not know this phone. Pair it again.",
+        ["Phone_UnknownCommand"] = "This PC does not know that action.",
+        ["Phone_NoProject"] = "That project is not on this PC.",
+        ["Phone_Busy"] = "Something is still running. Start this when it has finished.",
+        ["Phone_QueueEmpty"] = "The queue is empty.",
+        ["Phone_QueueNotRunning"] = "The queue is not running.",
+        ["Phone_NotRunning"] = "That project is not running.",
+        ["Phone_NoPicture"] = "No picture.",
+        ["Phone_NotInstalled"] = "Not installed yet",
+        ["Phone_ChildSignIn"] = "The Child Session has no saved password. Run it on the main desktop instead, or connect once on the Child Session page of the PC and tick “Remember me”.",
     };
 }

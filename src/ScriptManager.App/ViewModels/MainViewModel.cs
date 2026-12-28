@@ -48,6 +48,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private long _queueGeneration;
     private HashSet<string>? _activeQueueVisitedIds;
 
+    /// <summary>The projects of the plans being run; null while the queue itself runs.</summary>
+    private HashSet<string>? _activeScheduledIds;
+
     /// <summary>Set while RunQueueAsync runs a single project from its card's Run button.</summary>
     private ScriptItemViewModel? _runOnly;
     private DispatcherTimer? _dayRolloverTimer;
@@ -86,6 +89,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public SchedulingViewModel SchedulingVm { get; }
     public PowerCountdownViewModel PowerCountdownVm { get; }
     public AboutViewModel AboutVm { get; }
+    public PhoneAccessViewModel PhoneAccessVm { get; }
 
     public MainViewModel()
     {
@@ -198,6 +202,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         };
 
         WireHandlers();
+        PhoneAccessVm = SettingsVm.PhoneAccess = CreatePhoneAccess();
         Loc.LanguageChanged += OnLanguageChanged;
 
         CurrentPage = ScriptsVm;
@@ -211,6 +216,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             if (_disposed) return;
             OnPropertyChanged(nameof(WindowTitle));
             SettingsVm.RefreshLocalization();
+            PhoneAccessVm.RefreshLocalization();
             AboutVm.RefreshLocalization();
             ScriptsVm.RefreshLocalization();
             QueueVm.RefreshLocalization();
@@ -301,6 +307,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 Loc.Get("Common_System"));
             AnnounceVersionChange();
             StartDayRolloverMonitor();
+            if (!ChildSessionEnvironmentService.IsCurrentProcessInChildSession()) PhoneAccessVm.Start();
         });
 
         if (_disposed) return;
@@ -524,6 +531,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         ReportsVm.HistoryUpdated += entries =>
         {
             _history = entries;
+            _historyRev++;
             if (QueueVm.IsQueueRunning) return;
             var today = DailyResetSchedule.GetLogicalDate(DateTimeOffset.Now, AppState.DailyResetHour);
             var latestToday = DailyResetSchedule.GetLatestItemPerScriptForDay(entries, today, AppState.DailyResetHour);
@@ -1114,11 +1122,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         else
         {
             _activeQueueVisitedIds = visited;
+            _activeScheduledIds = scheduledIds;
             QueueVm.IsQueueRunning = true;
         }
         if (AppState.Scheduling.KeepAwakeWhileRunning)
             _queueKeepAwake ??= new KeepAwakeHold("queue");
-        _childController.IsAutomaticQueue = isAutomatic;
+        _childController.IsAutomaticQueue = isAutomatic || _startedFromPhone;
         var generation = ++_queueGeneration;
         _queueCts = new CancellationTokenSource();
         var ct = _queueCts.Token;
@@ -1721,6 +1730,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             _queueKeepAwake?.Dispose();
             _queueKeepAwake = null;
             _activeQueueVisitedIds = null;
+            _activeScheduledIds = null;
             if (!single && flows is null)
             {
                 try { await ScriptsVm.ClearFinishedQueueEntriesAsync(runItems); }
@@ -2065,7 +2075,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private async Task TryPromptRepairChildSessionIfNeededAsync()
     {
-        if (_hasPromptedChildSessionRepair || ShowConfirmHandler is null)
+        if (_startedFromPhone || _hasPromptedChildSessionRepair || ShowConfirmHandler is null)
             return;
 
         var status = await Task.Run(() => _childController.CheckEnvironment());
@@ -2132,7 +2142,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             MuMuChildSessionCheck.GetUuRemoteState().Client) // One more specific prompt at actual sign-in.
             return true;
 
-        if (isAutomatic)
+        if (isAutomatic || _startedFromPhone)
         {
             _logHub.LogWarning("child-session", Loc.Get("Child_MuMuWarnAutoLog"), "子会话");
             _ = SystemToastService.ShowAsync(Loc.Get("Child_MuMuWarnTitle"), Loc.Get("Child_MuMuWarnToast"));
@@ -2199,7 +2209,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     /// </summary>
     private async Task<bool> RequestBlankPasswordLogonAsync()
     {
-        if (ShowConfirmHandler is null)
+        if (_startedFromPhone || ShowConfirmHandler is null)
             return false;
 
         var allow = await Dispatcher.UIThread.InvokeAsync(() =>
@@ -2644,9 +2654,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         await NotificationsVm.SaveNowAsync();
         await SchedulingVm.SaveNowAsync();
         PowerCountdownVm.CancelIfActive();
+        // The caller blocks the UI thread, so nothing after this may need it to go on.
+        var phones = PhoneAccessVm.StopAsync();
         _queueCts?.Cancel();
         await _coordinator.StopAllAsync();
         await _childController.DisconnectAsync();
+        await phones.ConfigureAwait(false);
     }
 
     public void Dispose()

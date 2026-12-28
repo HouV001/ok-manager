@@ -23,6 +23,9 @@ public sealed class ScriptExecutionCoordinator
         _reportOptions = reportOptions;
     }
 
+    /// <summary>Raised from a background thread for every screenshot of a run: script id, time and file.</summary>
+    public event Action<string, DateTimeOffset, string>? FrameSaved;
+
     public bool IsRunning(string scriptId)
         => _runners.Values.Any(r => r.IsRunning(scriptId));
 
@@ -232,7 +235,9 @@ public sealed class ScriptExecutionCoordinator
             var launch = _paths.ResolveLaunch(manifest, argumentsOverride);
             var command = $"\"{launch.ExecutablePath}\" {launch.DisplayArguments}".TrimEnd();
             var dir = RunMonitor.NewReportDirectory(_paths, manifest.Id, DateTimeOffset.Now);
-            return new RunMonitor(manifest, mode, command, dir, options, _logs, _paths.ResolveInstallDirectory(manifest));
+            var monitor = new RunMonitor(manifest, mode, command, dir, options, _logs, _paths.ResolveInstallDirectory(manifest));
+            monitor.FrameSaved += (frame, path) => FrameSaved?.Invoke(manifest.Id, frame.Time, path);
+            return monitor;
         }
         catch (Exception ex)
         {

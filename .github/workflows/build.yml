@@ -21,6 +21,7 @@ permissions:
 env:
   DOTNET_NOLOGO: 'true'
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  OkMobileDir: ${{ github.workspace }}/ok-mobile
 
 jobs:
   build:
@@ -43,6 +44,15 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      # The page of phone access is maintained in a project of its own. Only its web folder is taken, at this very commit.
+      - name: Check out the page for phones
+        uses: actions/checkout@v4
+        with:
+          repository: HouV001/ok-mobile
+          ref: 8a5ae611113f5817eb7533a8d851b0693e0dff09
+          sparse-checkout: web
+          path: ok-mobile
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
