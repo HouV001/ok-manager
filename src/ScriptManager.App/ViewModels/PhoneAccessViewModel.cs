@@ -39,6 +39,13 @@ public sealed partial class PhoneAccessViewModel : ViewModelBase
     [ObservableProperty] private string _address = string.Empty;
     [ObservableProperty] private string _installHint = string.Empty;
 
+    /// <summary>What to open in a browser to do without the app; empty when nothing would answer there.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWebAddress))]
+    private string _webAddress = string.Empty;
+
+    public bool HasWebAddress => WebAddress.Length > 0;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasCode))]
     [NotifyPropertyChangedFor(nameof(AddPhoneText))]
@@ -88,15 +95,20 @@ public sealed partial class PhoneAccessViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void OpenAppSite()
+    private void OpenAppSite() => Open(PhoneApp.Site);
+
+    [RelayCommand]
+    private void OpenWebAddress() => Open(WebAddress);
+
+    private void Open(string address)
     {
         try
         {
-            BrowserLauncher.OpenUrl(PhoneApp.Site);
+            BrowserLauncher.OpenUrl(address);
         }
         catch (Exception)
         {
-            StatusText = Loc.Format("About_LinkFailed", PhoneApp.Site);
+            StatusText = Loc.Format("About_LinkFailed", address);
         }
     }
 
@@ -139,7 +151,9 @@ public sealed partial class PhoneAccessViewModel : ViewModelBase
     {
         IsListening = _service.Status == PhoneAccessStatus.Listening;
         Address = _service.Address?.ToString() ?? string.Empty;
-        InstallHint = IsListening ? Loc.Format("Phone_InstallHint", $"{Address}:{_appState.PhoneAccess.Port}") : string.Empty;
+        var place = $"{Address}:{_appState.PhoneAccess.Port}";
+        WebAddress = IsListening && PhoneWeb.Came ? $"http://{place}" : string.Empty;
+        InstallHint = IsListening && !PhoneWeb.Came ? Loc.Format("Phone_InstallHint", place) : string.Empty;
         StatusText = _service.Status switch
         {
             PhoneAccessStatus.Listening => Loc.Get("Phone_Listening"),

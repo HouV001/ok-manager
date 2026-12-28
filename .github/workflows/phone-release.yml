@@ -35,7 +35,11 @@ jobs:
           ref: ${{ inputs.app }}
           path: ok-mobile
       - name: Take the released phone app
-        run: gh release download $env:APP --repo HouV001/ok-mobile --pattern ok-mobile.apk --dir ok-mobile/dist
+        run: |
+          # Its file is named after its version.
+          gh release download $env:APP --repo HouV001/ok-mobile --pattern '*.apk' --dir app
+          New-Item -ItemType Directory -Force ok-mobile/dist | Out-Null
+          Move-Item (Get-Item app/*.apk).FullName ok-mobile/dist/ok-mobile.apk
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -83,7 +87,7 @@ jobs:
           $wanted = @($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
           $found = (Get-Item C:\okm\ScriptManager.App.dll).VersionInfo.ProductVersion
           if ($found -ne $wanted) { throw "Installed $found instead of $wanted" }
-          foreach ($file in 'ScriptManager.App.exe', 'ScriptManager.Agent.exe', 'phone\ok-mobile.apk', 'phone\icon.png', 'LICENSE') {
+          foreach ($file in 'ScriptManager.App.exe', 'ScriptManager.Agent.exe', 'phone\ok-mobile.apk', 'phone\icon.png', 'phone\web\index.html', 'LICENSE') {
             if (-not (Test-Path "C:\okm\$file")) { throw "Missing after the installation: $file" }
           }
           if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\OK脚本管家.lnk")) { throw 'The installer does not speak Chinese' }
@@ -103,11 +107,15 @@ jobs:
           for ($i = 0; $i -lt 40 -and -not $page; $i++) {
             Start-Sleep 2
             if ($app.HasExited) { throw "It ended by itself with $($app.ExitCode)" }
-            try { $page = (Invoke-WebRequest http://100.64.0.1:5181/ -UseBasicParsing -TimeoutSec 5).Content } catch { $why = $_.Exception.Message }
+            try { $page = (Invoke-WebRequest http://100.64.0.1:5181/app -UseBasicParsing -TimeoutSec 5).Content } catch { $why = $_.Exception.Message }
           }
           Get-ChildItem C:\okm\logs -Filter system-*.log -ErrorAction SilentlyContinue | Get-Content -Encoding utf8 | Select-Object -First 20
           if (-not $page) { throw "No answer for a phone: $why" }
           if ($page -notmatch 'OK-Mobile' -or $page -notmatch [regex]::Escape($env:APP.TrimStart('v'))) { throw "Not the page for phones: $page" }
+          # The page for browsers, and that it is this PC that answers it.
+          if ((Invoke-WebRequest http://100.64.0.1:5181/ -UseBasicParsing).Content -notmatch 'src/app\.js') { throw 'No page for browsers' }
+          $who = Invoke-RestMethod http://100.64.0.1:5181/pc/who
+          if (-not $who.here -or $who.paired) { throw "A new browser is told: $($who | ConvertTo-Json -Compress)" }
           Invoke-WebRequest http://100.64.0.1:5181/ok-mobile.apk -OutFile got.apk -UseBasicParsing
           if ((Get-FileHash got.apk).Hash -ne (Get-FileHash ok-mobile/dist/ok-mobile.apk).Hash) { throw 'Phones would get another app' }
           if ((Get-Content -Raw C:\okm\state.json | ConvertFrom-Json).ThemePreference -ne 'Dark') { throw 'The settings are gone' }

@@ -31,7 +31,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Offered for download to phones that open the PC's address. -->
+    <!-- For browsers that open the PC's address, and the app for phones to download. -->
+    <Content Include="$(OkMobileDir)\web\**" LinkBase="phone\web" Condition="Exists('$(OkMobileDir)\web\index.html')" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(OkMobileDir)\dist\ok-mobile.apk" Link="phone\ok-mobile.apk" Condition="Exists('$(OkMobileDir)\dist\ok-mobile.apk')" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(OkMobileDir)\web\icons\app-192.png" Link="phone\icon.png" Condition="Exists('$(OkMobileDir)\web\icons\app-192.png')" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -25,9 +25,10 @@ public interface IPhoneBackend
 
 /// <summary>
 /// Serves paired phones on one address: the PC's address in the user's Tailscale network, which also encrypts the traffic.
-/// OK-Manager runs as administrator, so everything is refused unless it comes from an allowed address with a paired
-/// phone's key, and web pages are refused altogether: none may reach this through the user's browser. Only the page that
-/// offers the phone app is open to every device in that network.
+/// OK-Manager runs as administrator, so everything is refused unless it comes from an allowed address with the key of a
+/// paired phone. A browser can be paired like a phone, but only the page from this very address may use it: no other web page
+/// reaches this through the user's browser. That page and the one that offers the phone app tell nothing about the PC, and are
+/// open to every device in that network.
 /// </summary>
 public sealed class PhoneServer : IAsyncDisposable
 {
@@ -39,22 +40,24 @@ public sealed class PhoneServer : IAsyncDisposable
     private readonly Func<IPAddress?, bool> _isAllowedPeer;
     private readonly TimeSpan _patience;
     private readonly string _files;
+    private readonly PhoneWeb _web;
 
     private PhoneServer(IPAddress address, int port, IPhoneBackend backend, PhonePairing pairing,
-        Func<IPAddress?, bool> isAllowedPeer, TimeSpan patience)
+        Func<IPAddress?, bool> isAllowedPeer, TimeSpan patience, string files)
     {
         _backend = backend;
         _pairing = pairing;
         _isAllowedPeer = isAllowedPeer;
         _patience = patience;
-        _files = Path.Combine(AppContext.BaseDirectory, "phone");
+        _files = files;
+        _web = new PhoneWeb(Path.Combine(files, "web"));
 
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
         builder.WebHost.UseKestrelCore().ConfigureKestrel(options =>
         {
             options.AddServerHeader = false;
             options.Limits.MaxRequestBodySize = MaxRequestBytes;
-            options.Limits.MaxConcurrentConnections = 32;
+            options.Limits.MaxConcurrentConnections = 128; // A browser takes six.
             options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(10);
             options.Listen(address, port);
         });
@@ -64,11 +67,13 @@ public sealed class PhoneServer : IAsyncDisposable
 
     /// <param name="isAllowedPeer">Which addresses may connect; Tailscale's unless a test says otherwise.</param>
     /// <param name="patience">How long a request for the next state waits before it answers "nothing new".</param>
+    /// <param name="files">Where the phone app and the page are; those that came with this copy unless a test says otherwise.</param>
     /// <exception cref="IOException">The address or port cannot be used.</exception>
     public static async Task<PhoneServer> StartAsync(IPAddress address, int port, IPhoneBackend backend, PhonePairing pairing,
-        Func<IPAddress?, bool>? isAllowedPeer = null, TimeSpan? patience = null)
+        Func<IPAddress?, bool>? isAllowedPeer = null, TimeSpan? patience = null, string? files = null)
     {
-        var server = new PhoneServer(address, port, backend, pairing, isAllowedPeer ?? TailscaleNetwork.Contains, patience ?? TimeSpan.FromSeconds(25));
+        var server = new PhoneServer(address, port, backend, pairing, isAllowedPeer ?? TailscaleNetwork.Contains,
+            patience ?? TimeSpan.FromSeconds(25), files ?? Path.Combine(AppContext.BaseDirectory, "phone"));
         try
         {
             await server._app.StartAsync().ConfigureAwait(false);
@@ -85,11 +90,15 @@ public sealed class PhoneServer : IAsyncDisposable
     /// <summary>Address and port as a phone writes them, with the real port when 0 was asked for.</summary>
     public string Host { get; private set; } = string.Empty;
 
+    /// <summary>Where a browser has its key. Browsers do not keep the cookies of two ports apart, so the port is in its name.</summary>
+    private string KeyCookie => $"ok-mobile-{new Uri($"http://{Host}").Port}";
+
     private async Task HandleAsync(HttpContext http)
     {
         var request = http.Request;
-        // A page in some browser gives itself away by Origin, or by reaching this address under a borrowed name.
-        if (!_isAllowedPeer(http.Connection.RemoteIpAddress) || request.Headers.ContainsKey("Origin") || request.Host.Value != Host)
+        // A page from elsewhere gives itself away by its Origin, or by reaching this address under a borrowed name.
+        if (!_isAllowedPeer(http.Connection.RemoteIpAddress) || request.Host.Value != Host ||
+            request.Headers.ContainsKey("Origin") && !IsOwnPage(request))
         {
             http.Abort();
             return;
@@ -97,22 +106,36 @@ public sealed class PhoneServer : IAsyncDisposable
 
         http.Response.Headers.CacheControl = "no-store";
         http.Response.Headers.XContentTypeOptions = "nosniff";
+        http.Response.Headers.XFrameOptions = "DENY"; // No other page may lay itself over this one.
+        http.Response.Headers["Referrer-Policy"] = "no-referrer";
         try
         {
             switch (request.Method, request.Path.Value)
             {
-                case ("GET", "/"):
+                case ("GET", "/app"):
+                case ("GET", "/") when !_web.IsThere:
                     http.Response.ContentType = "text/html; charset=utf-8";
-                    await http.Response.WriteAsync(DownloadPage.For(request.Host.Host, LanguageOf(request)), http.RequestAborted);
+                    await http.Response.WriteAsync(DownloadPage.For(request.Host.Host, LanguageOf(request), _web.IsThere), http.RequestAborted);
+                    return;
+                case ("GET", var path) when _web.Find(path) is { } page:
+                    await SendPageAsync(http, page);
+                    return;
+                case ("GET", "/pc/who"):
+                    await WhoAsync(http);
                     return;
                 case ("GET", "/icon.png"):
                     await SendFileAsync(http, "icon.png", "image/png");
                     return;
                 case ("GET", "/ok-mobile.apk"):
+                    if (PhoneApp.VersionOf(Path.Combine(_files, "ok-mobile.apk")) is { } version)
+                        http.Response.Headers.ContentDisposition = $"attachment; filename=\"OK-Mobile-v{Uri.EscapeDataString(version)}.apk\"";
                     await SendFileAsync(http, "ok-mobile.apk", "application/vnd.android.package-archive");
                     return;
                 case ("POST", "/v1/pair"):
                     await PairAsync(http);
+                    return;
+                case (_, var path) when path?.StartsWith("/v1/", StringComparison.Ordinal) != true:
+                    http.Response.StatusCode = StatusCodes.Status404NotFound;
                     return;
             }
 
@@ -124,6 +147,7 @@ public sealed class PhoneServer : IAsyncDisposable
                     return;
                 case ("POST", "/v1/leave"):
                     if (_pairing.Remove(phone.Id)) _backend.PhoneLeft(phone);
+                    if (IsOwnPage(request)) http.Response.Cookies.Delete(KeyCookie, CookieFor(TimeSpan.Zero));
                     await WriteAsync(http, PhoneReply.Done);
                     return;
                 case ("POST", "/v1/command"):
@@ -154,6 +178,8 @@ public sealed class PhoneServer : IAsyncDisposable
     /// </summary>
     private static AppLanguage LanguageOf(HttpRequest request)
     {
+        // The page knows better than the browser, which may be set to something else.
+        if (AppLanguageHelper.TryParseLanguageCode(request.Query["language"].ToString(), out var chosen)) return chosen;
         foreach (var tag in request.Headers.AcceptLanguage.ToString().Split(',', 10))
         {
             if (AppLanguageHelper.TryParseLanguageCode(tag.Split(';')[0], out var language)) return language;
@@ -161,12 +187,40 @@ public sealed class PhoneServer : IAsyncDisposable
         return Loc.CurrentLanguage;
     }
 
+    /// <summary>Browsers name the page behind every request that could change something.</summary>
+    private bool IsOwnPage(HttpRequest request) => request.Headers.Origin.ToString() == $"http://{Host}";
+
+    /// <summary>The app sends its key along. A browser has it in a cookie, and brings that whatever page is behind the request.</summary>
+    private string? KeyOf(HttpRequest request)
+    {
+        const string scheme = "Bearer ";
+        var header = request.Headers.Authorization.ToString();
+        if (header.StartsWith(scheme, StringComparison.Ordinal)) return header[scheme.Length..];
+        return HttpMethods.IsGet(request.Method) || IsOwnPage(request) ? request.Cookies[KeyCookie] : null;
+    }
+
+    /// <summary>For the PC's own address only, and out of reach of every page, this one included.</summary>
+    private static CookieOptions CookieFor(TimeSpan time) =>
+        new() { HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/", MaxAge = time };
+
+    private void KeepKey(HttpContext http, string key) => http.Response.Cookies.Append(KeyCookie, key, CookieFor(TimeSpan.FromDays(365)));
+
+    /// <summary>The first question of the page: whether this PC knows its browser. Until then it only learns which language to speak.</summary>
+    private async Task WhoAsync(HttpContext http)
+    {
+        var known = http.Request.Cookies[KeyCookie] is { } key && _pairing.Find(key) is not null ? key : null;
+        if (known is not null) KeepKey(http, known); // Used again, it lasts another year.
+        await WriteAsync(http, new
+        {
+            ok = true, here = true, paired = known is not null, language = Loc.CurrentLanguage.ToCode(),
+            name = known is null ? null : Environment.MachineName
+        });
+    }
+
     /// <summary>The phone that asks. Null, and answered already, when the key is missing or no longer known.</summary>
     private async Task<PairedPhone?> FindPhoneAsync(HttpContext http)
     {
-        const string scheme = "Bearer ";
-        var header = http.Request.Headers.Authorization.ToString();
-        if (header.StartsWith(scheme, StringComparison.Ordinal) && _pairing.Find(header[scheme.Length..]) is { } phone) return phone;
+        if (_pairing.Find(KeyOf(http.Request)) is { } phone) return phone;
         http.Response.StatusCode = StatusCodes.Status401Unauthorized;
         await WriteAsync(http, PhoneReply.Refuse(Loc.Get("Phone_Forgotten", LanguageOf(http.Request))) with { Forgotten = true });
         return null;
@@ -191,7 +245,12 @@ public sealed class PhoneServer : IAsyncDisposable
         }
 
         _backend.PhonePaired(phone);
-        await WriteAsync(http, new { ok = true, key, name = Environment.MachineName });
+        if (IsOwnPage(http.Request))
+        {
+            KeepKey(http, key);
+            await WriteAsync(http, new { ok = true, name = Environment.MachineName });
+        }
+        else await WriteAsync(http, new { ok = true, key, name = Environment.MachineName });
     }
 
     private async Task StateAsync(HttpContext http)
@@ -209,9 +268,18 @@ public sealed class PhoneServer : IAsyncDisposable
             : $$"""{"ok":true,"time":{{time}},"rev":{{JsonSerializer.Serialize(state.Rev)}},"snapshot":{"time":{{time}},{{state.Json[1..]}}}""", stop.Token);
     }
 
-    private async Task SendFileAsync(HttpContext http, string name, string type)
+    private static async Task SendPageAsync(HttpContext http, PhoneWeb.Page page)
     {
-        var path = Path.Combine(_files, name);
+        http.Response.Headers.CacheControl = "no-cache"; // The browser may keep it, and asks each time whether it is still right.
+        http.Response.Headers.ETag = page.Tag;
+        if (http.Request.Headers.IfNoneMatch.ToString() == page.Tag) http.Response.StatusCode = StatusCodes.Status304NotModified;
+        else await SendAsync(http, page.Path, page.Type);
+    }
+
+    private Task SendFileAsync(HttpContext http, string name, string type) => SendAsync(http, Path.Combine(_files, name), type);
+
+    private static async Task SendAsync(HttpContext http, string path, string type)
+    {
         if (!File.Exists(path))
         {
             http.Response.StatusCode = StatusCodes.Status404NotFound;

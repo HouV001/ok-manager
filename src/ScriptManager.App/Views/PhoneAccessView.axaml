@@ -35,7 +35,12 @@
                                          IsVisible="{Binding HasCode}" />
                 </Grid>
                 <TextBlock Text="{Binding CodeHint}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasCode}" />
-                <TextBlock Text="{Binding InstallHint}" Classes="muted" TextWrapping="Wrap" />
+                <StackPanel IsVisible="{Binding HasWebAddress}">
+                    <TextBlock Text="{Binding [Phone_WebHint], Source={x:Static loc:Loc.Instance}}" Classes="muted" TextWrapping="Wrap" />
+                    <Button Classes="link" Padding="0,1" Content="{Binding WebAddress}" Command="{Binding OpenWebAddressCommand}" />
+                </StackPanel>
+                <TextBlock Text="{Binding InstallHint}" Classes="muted" TextWrapping="Wrap"
+                           IsVisible="{Binding InstallHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <Button Content="{Binding AddPhoneText}" Command="{Binding AddPhoneCommand}" />
             </StackPanel>
 

@@ -1,9 +1,12 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using ScriptManager.App.Services.Phone;
 using ScriptManager.App.ViewModels;
+using ScriptManager.Core.Localization;
 using ScriptManager.Core.Models;
 using ScriptManager.Core.Services;
 using ScriptManager.Core.Services.Phone;
@@ -247,18 +250,51 @@ public sealed class PhoneServerTests : IAsyncLifetime
 
     private readonly Backend _backend = new();
     private readonly PhonePairing _pairing = new(new PhoneAccessSettings());
-    private readonly HttpClient _http = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(10) };
+    private readonly HttpClient _http = new(new SocketsHttpHandler { UseProxy = false, UseCookies = false }) { Timeout = TimeSpan.FromSeconds(10) };
+    private readonly string _files = Path.Combine(Path.GetTempPath(), $"okm-phone-{Guid.NewGuid():N}");
     private PhoneServer _server = null!;
 
-    public async Task InitializeAsync() => _server = await StartAsync(_ => true);
+    /// <summary>What comes with OK-Manager for phones, in small: the page, the app, and something that must stay here.</summary>
+    public async Task InitializeAsync()
+    {
+        Directory.CreateDirectory(Path.Combine(_files, "web", "src"));
+        await File.WriteAllTextAsync(Path.Combine(_files, "web", "index.html"), "<title>the page</title>");
+        await File.WriteAllTextAsync(Path.Combine(_files, "web", "src", "app.js"), "the script");
+        await File.WriteAllTextAsync(Path.Combine(_files, "web", "notes.txt"), "secret");
+        await File.WriteAllTextAsync(Path.Combine(_files, "secret.js"), "secret");
+        await using (var app = await ZipFile.OpenAsync(Path.Combine(_files, "ok-mobile.apk"), ZipArchiveMode.Create))
+        await using (var version = new StreamWriter(await app.CreateEntry("assets/web/version.txt").OpenAsync()))
+            await version.WriteAsync("1.2.3");
+        _server = await StartAsync(_ => true);
+    }
 
     public async Task DisposeAsync()
     {
         _http.Dispose();
         await _server.DisposeAsync();
+        Directory.Delete(_files, recursive: true);
     }
 
-    private Task<PhoneServer> StartAsync(Func<IPAddress?, bool>? allowed) => PhoneServer.StartAsync(IPAddress.Loopback, 0, _backend, _pairing, allowed);
+    private Task<PhoneServer> StartAsync(Func<IPAddress?, bool>? allowed) =>
+        PhoneServer.StartAsync(IPAddress.Loopback, 0, _backend, _pairing, allowed, files: _files);
+
+    private string OwnOrigin => $"http://{_server.Host}";
+
+    /// <summary>Pairs the way a browser does it, and answers with the cookie that it then has.</summary>
+    private async Task<(string Cookie, string Set, JsonElement Body)> PairBrowserAsync()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{OwnOrigin}/v1/pair") { Content = JsonContent.Create(new { code = _pairing.NewCode(), name = "browser" }) };
+        request.Headers.Add("Origin", OwnOrigin);
+        using var response = await _http.SendAsync(request);
+        var set = Assert.Single(response.Headers.GetValues("Set-Cookie"));
+        return (set[..set.IndexOf(';')], set, JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement);
+    }
+
+    private static Action<HttpRequestMessage> From(string? origin, string? cookie) => request =>
+    {
+        if (origin is not null) request.Headers.Add("Origin", origin);
+        if (cookie is not null) request.Headers.Add("Cookie", $"other=1; {cookie}");
+    };
 
     private async Task<(int Status, JsonElement Body)> AskAsync(HttpMethod method, string path, object? body = null, string? key = null,
         Action<HttpRequestMessage>? change = null, PhoneServer? server = null)
@@ -328,11 +364,99 @@ public sealed class PhoneServerTests : IAsyncLifetime
         Assert.Contains("href=\"https://github.com/HouV001/ok-manager\"", page); // Whoever uses it over a network may see its source.
         // A PC without the app sends the phone to where it comes from.
         Assert.Contains($"href=\"{(File.Exists(PhoneApp.FilePath) ? "/ok-mobile.apk" : "https://github.com/HouV001/ok-mobile")}\"", page);
+        Assert.Contains("href=\"/\"", page); // And to the page that needs no app.
+        // What the page there speaks counts more than what the browser is set to.
+        Assert.Contains("lang=\"zh-Hant\"", await PageAsync(languages, "/app?language=zh-Hant"));
     }
 
-    private async Task<string> PageAsync(string languages)
+    [Fact]
+    public async Task ThePhoneSavesTheAppUnderItsVersion()
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"http://{_server.Host}/");
+        using var response = await _http.GetAsync($"http://{_server.Host}/ok-mobile.apk", HttpCompletionOption.ResponseHeadersRead);
+        Assert.Equal("OK-Mobile-v1.2.3.apk", response.Content.Headers.ContentDisposition?.FileName);
+    }
+
+    [Fact]
+    public async Task ABrowserIsPairedWithoutEverShowingItsKey()
+    {
+        var before = await AskAsync(HttpMethod.Get, "/pc/who");
+        Assert.True(before.Body.GetProperty("here").GetBoolean());
+        Assert.False(before.Body.GetProperty("paired").GetBoolean());
+        Assert.Equal(Loc.CurrentLanguage.ToCode(), before.Body.GetProperty("language").GetString());
+        Assert.False(before.Body.TryGetProperty("name", out _)); // Nothing else is told about the PC yet.
+
+        var (cookie, set, body) = await PairBrowserAsync();
+        Assert.False(body.TryGetProperty("key", out _));
+        foreach (var part in new[] { "httponly", "samesite=strict", "path=/", "max-age=" }) Assert.Contains(part, set, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("browser", _pairing.Find(cookie.Split('=')[1])!.Name);
+        Assert.StartsWith($"ok-mobile-{_server.Host.Split(':')[1]}=", cookie); // Another program on this PC may do the same on its port.
+
+        var who = await AskAsync(HttpMethod.Get, "/pc/who", change: From(null, cookie));
+        Assert.True(who.Body.GetProperty("paired").GetBoolean());
+        Assert.Equal(Environment.MachineName, who.Body.GetProperty("name").GetString());
+        Assert.Equal("x.1", (await AskAsync(HttpMethod.Get, "/v1/state?after=", change: From(null, cookie))).Body.GetProperty("rev").GetString());
+        Assert.True((await AskAsync(HttpMethod.Post, "/v1/command", new { cmd = "stopQueue" }, change: From(OwnOrigin, cookie))).Body.GetProperty("ok").GetBoolean());
+        Assert.Equal("stopQueue", Assert.Single(_backend.Commands).Cmd);
+
+        Assert.True((await AskAsync(HttpMethod.Post, "/v1/leave", new { }, change: From(OwnOrigin, cookie))).Body.GetProperty("ok").GetBoolean());
+        Assert.Equal("browser", _backend.Left!.Name);
+        Assert.True((await AskAsync(HttpMethod.Get, "/v1/state?after=", change: From(null, cookie))).Body.GetProperty("forgotten").GetBoolean());
+        Assert.False((await AskAsync(HttpMethod.Get, "/pc/who", change: From(null, cookie))).Body.GetProperty("paired").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ABrowsersKeyIsOnlyTakenFromThePageOfThisPc()
+    {
+        var (cookie, _, _) = await PairBrowserAsync();
+        // Another site, another program on this very PC, a file, and names that only look alike.
+        foreach (var origin in new[] { "https://example.com", "http://127.0.0.1", "http://127.0.0.1:1", "null", $"https://{_server.Host}", $"{OwnOrigin}.example.com" })
+        {
+            await Assert.ThrowsAsync<HttpRequestException>(() => AskAsync(HttpMethod.Post, "/v1/command", new { cmd = "stopQueue" }, change: From(origin, cookie)));
+            await Assert.ThrowsAsync<HttpRequestException>(() => AskAsync(HttpMethod.Post, "/v1/pair", new { code = _pairing.NewCode(), name = "x" }, change: From(origin, null)));
+        }
+        Assert.Equal(401, (await AskAsync(HttpMethod.Post, "/v1/command", new { cmd = "stopQueue" }, change: From(null, cookie))).Status);
+        Assert.Empty(_backend.Commands);
+    }
+
+    [Fact]
+    public async Task OnlyTheFilesOfThePageAreServed()
+    {
+        using var first = await _http.GetAsync($"{OwnOrigin}/");
+        Assert.Equal("<title>the page</title>", await first.Content.ReadAsStringAsync());
+        Assert.Equal("DENY", Assert.Single(first.Headers.GetValues("X-Frame-Options")));
+        using var again = new HttpRequestMessage(HttpMethod.Get, $"{OwnOrigin}/");
+        again.Headers.IfNoneMatch.Add(first.Headers.ETag!);
+        using var unchanged = await _http.SendAsync(again);
+        Assert.Equal(HttpStatusCode.NotModified, unchanged.StatusCode);
+        using var script = await _http.GetAsync($"{OwnOrigin}/src/app.js");
+        Assert.Equal("text/javascript", script.Content.Headers.ContentType!.MediaType);
+
+        // Written out by hand: HttpClient would tidy these up.
+        foreach (var path in new[] { "/notes.txt", "/secret.js", "/../secret.js", "/src/../../secret.js", "/%2e%2e/secret.js", "/..%2fsecret.js", "/..\\secret.js", "/src", "/src/", "/web/index.html", "/favicon.ico", "//secret.js" })
+        {
+            using var line = new TcpClient();
+            await line.ConnectAsync(IPAddress.Loopback, int.Parse(_server.Host.Split(':')[1]));
+            var stream = line.GetStream();
+            await stream.WriteAsync(Encoding.ASCII.GetBytes($"GET {path} HTTP/1.1\r\nHost: {_server.Host}\r\nConnection: close\r\n\r\n"));
+            var answer = await new StreamReader(stream).ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.StartsWith("HTTP/1.1 4", answer);
+            Assert.DoesNotContain("secret", answer);
+        }
+    }
+
+    [Fact]
+    public async Task WithoutThePageThereIsStillTheApp()
+    {
+        var empty = Directory.CreateDirectory(Path.Combine(_files, "empty")).FullName;
+        await using var server = await PhoneServer.StartAsync(IPAddress.Loopback, 0, _backend, _pairing, _ => true, files: empty);
+        var page = await _http.GetStringAsync($"http://{server.Host}/");
+        Assert.Contains("OK-Mobile", page);
+        Assert.DoesNotContain("href=\"/\"", page);
+    }
+
+    private async Task<string> PageAsync(string languages, string path = "/app")
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"http://{_server.Host}{path}");
         request.Headers.TryAddWithoutValidation("Accept-Language", languages);
         using var response = await _http.SendAsync(request);
         return await response.Content.ReadAsStringAsync();
