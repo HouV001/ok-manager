@@ -33,10 +33,11 @@ public sealed record PhoneRun(
 public sealed record PhoneRunItem(
     string Id, string Title, string? Task, RunHistoryItemStatus Status, DateTimeOffset StartedAt, DateTimeOffset EndedAt, string? Error, bool HasPicture);
 
-public sealed record PhoneLogLine(int N, DateTimeOffset At, string? Tone, string Text);
+/// <param name="N">Rises from line to line, and never starts again.</param>
+public sealed record PhoneLogLine(long N, DateTimeOffset At, string? Tone, string Text);
 
 /// <summary>Everything a phone may ask for: a known word with ids this PC has sent. Never a path, a program or an argument.</summary>
-public sealed record PhoneCommand(string? Cmd, string? Id = null, string? Run = null, int? Item = null, int? After = null);
+public sealed record PhoneCommand(string? Cmd, string? Id = null, string? Run = null, int? Item = null, long? After = null);
 
 public sealed record PhoneReply(bool Ok, string? Error = null)
 {

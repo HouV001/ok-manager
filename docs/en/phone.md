@@ -19,7 +19,8 @@ Which projects are in the queue, task plans and all other settings are changed o
 
 ## Security
 
-- It only listens on the Tailscale address of this PC. It cannot be reached from the local network or the Internet, and no other server is involved.
+- While it is off, it listens nowhere and keeps no logs or pictures for phones.
+- While it is on, it only listens on the Tailscale address of this PC. It cannot be reached from the local network or the Internet, and no other server is involved.
 - A pairing code is valid for 5 minutes, and for one use or five wrong tries. After that every request needs a key, of which the PC only keeps the SHA-256.
 - Only requests from this very page are accepted, none from other websites.
 - If you lose the phone, remove it under **Settings → Phone access**. It is cut off at once.

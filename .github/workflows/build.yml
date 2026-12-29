@@ -46,13 +46,21 @@ jobs:
           fetch-depth: 0
 
       # The page of phone access is maintained in a project of its own. Only its web folder is taken, at this very commit.
+      # It must never hold up a build here: when it cannot be reached, the packages are made without the page, and the run says so.
       - name: Check out the page for phones
+        id: phone_page
+        continue-on-error: true
         uses: actions/checkout@v4
         with:
           repository: HouV001/ok-mobile
-          ref: 8a5ae611113f5817eb7533a8d851b0693e0dff09
+          ref: 9ea6beac438953b7d09d269f4c47039aa0841cde
           sparse-checkout: web
           path: ok-mobile
+
+      - name: Warn that the page for phones is missing
+        if: steps.phone_page.outcome != 'success'
+        shell: pwsh
+        run: Write-Host '::warning title=No page for phones::OK-Mobile could not be checked out. In these packages phones can only connect with the app.'
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v4

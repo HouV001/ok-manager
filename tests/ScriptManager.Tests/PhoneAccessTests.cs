@@ -200,6 +200,74 @@ public sealed class PhoneBridgeTests
     }
 }
 
+public sealed class PhoneFeedTests
+{
+    [Fact]
+    public async Task NothingIsKeptWhilePhoneAccessIsOff()
+    {
+        var folder = Directory.CreateTempSubdirectory("ok-manager-phone-");
+        try
+        {
+            using var logs = new LogHubService(new AppPaths(folder.FullName));
+            var feed = new PhoneFeed();
+            logs.EntryLogged += feed.KeepLine;
+            void Run(string line)
+            {
+                logs.LogInfo("a", line);
+                feed.KeepScreen("a", DateTimeOffset.Now, line);
+            }
+            string[] Lines(long after = 0) => feed.LinesOf("a", after).Select(l => l.Text).ToArray();
+
+            var settings = new PhoneAccessSettings();
+            var bridge = new PhoneBridge(_ => Task.FromResult("{}"), (_, _) => Task.FromResult(PhoneReply.Done), _ => { }, _ => { });
+            await using var service = new PhoneAccessService(settings, bridge, new PhonePairing(settings), feed, () => null);
+            async Task Switch(bool on)
+            {
+                settings.Enabled = on;
+                await service.ApplyAsync();
+            }
+
+            await service.StartAsync(); // Off, as it comes.
+            Run("before");
+            await Switch(true);
+            Assert.Empty(Lines());
+            Assert.Null(feed.ScreenOf("a"));
+
+            Run("on");
+            Assert.Equal(["on"], Lines());
+            Assert.Equal("on", feed.ScreenOf("a")?.Path);
+            var seen = feed.LinesOf("a", 0)[^1].N;
+
+            await Switch(false);
+            Assert.Empty(Lines());
+            Assert.Null(feed.ScreenOf("a"));
+            Run("off");
+            await Switch(true);
+            Assert.Empty(Lines());
+            Assert.Null(feed.ScreenOf("a"));
+
+            Run("on again");
+            Assert.Equal(["on again"], Lines());
+            Assert.Equal(["on again"], Lines(after: seen)); // Also for a phone that was watching before.
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void AProjectKeepsItsLastLinesInOrder()
+    {
+        var feed = new PhoneFeed { IsOn = true };
+        var at = DateTimeOffset.UtcNow; // All at the same moment.
+        for (var i = 1; i <= 1000; i++) feed.KeepLine(new LogEntry(at, i % 2 == 0 ? "a" : "b", LogLevelKind.Warning, "x", $"{i}"));
+        var lines = feed.LinesOf("A", 0);
+        Assert.Equal(400, lines.Count);
+        Assert.Equal("1000", lines[^1].Text);
+        Assert.Equal("warn", lines[^1].Tone);
+        Assert.Equal(lines.Select(l => l.N).Order().Distinct(), lines.Select(l => l.N));
+        Assert.Equal(["998", "1000"], feed.LinesOf("a", lines[^3].N).Select(l => l.Text));
+    }
+}
+
 public sealed class PhoneServerTests : IAsyncLifetime
 {
     private sealed class Backend : IPhoneBackend

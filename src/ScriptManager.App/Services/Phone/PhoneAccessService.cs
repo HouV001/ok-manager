@@ -24,7 +24,10 @@ public enum PhoneAccessStatus
 /// Keeps the server running while phone access is on, on the PC's current Tailscale address: that comes and goes with
 /// Tailscale and changes when the user signs in to another account.
 /// </summary>
-public sealed class PhoneAccessService(PhoneAccessSettings settings, IPhoneBackend backend, PhonePairing pairing) : IAsyncDisposable
+/// <param name="feed">Collects only while phone access is on.</param>
+/// <param name="findAddress">Where to listen; this PC's Tailscale address unless a test says otherwise.</param>
+public sealed class PhoneAccessService(PhoneAccessSettings settings, IPhoneBackend backend, PhonePairing pairing, PhoneFeed feed,
+    Func<IPAddress?>? findAddress = null) : IAsyncDisposable
 {
     private static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(5);
 
@@ -59,14 +62,15 @@ public sealed class PhoneAccessService(PhoneAccessSettings settings, IPhoneBacke
         await ApplyAsync().ConfigureAwait(false);
     }
 
-    /// <summary>Brings the server in line with the switch and the current address.</summary>
+    /// <summary>Brings the server and what is collected for it in line with the switch and the current address.</summary>
     public async Task ApplyAsync()
     {
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             var on = _started && settings.Enabled;
-            var wanted = on ? TailscaleNetwork.FindLocalAddress() : null;
+            feed.IsOn = on;
+            var wanted = on ? (findAddress ?? TailscaleNetwork.FindLocalAddress)() : null;
             if (_server is not null && Equals(wanted, Address)) return;
 
             await CloseAsync().ConfigureAwait(false);

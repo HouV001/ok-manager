@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using Avalonia.Threading;
@@ -17,16 +16,9 @@ namespace ScriptManager.App.ViewModels;
 /// </summary>
 public partial class MainViewModel
 {
-    private const int MaxPhoneRuns = 60, MaxPhoneLogLines = 400;
+    private const int MaxPhoneRuns = 60;
 
-    private sealed class PhoneLog
-    {
-        public Queue<PhoneLogLine> Lines { get; } = new();
-        public int Count;
-    }
-
-    private readonly ConcurrentDictionary<string, (DateTimeOffset At, string Path)> _screens = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, PhoneLog> _phoneLogs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly PhoneFeed _phoneFeed = new();
     private int _historyRev;
     private (long At, bool Saved) _childSignIn;
 
@@ -35,15 +27,15 @@ public partial class MainViewModel
 
     private PhoneAccessViewModel CreatePhoneAccess()
     {
-        _coordinator.FrameSaved += (id, at, path) => _screens[id] = (at, path);
-        _logHub.EntryLogged += KeepForPhones;
+        _coordinator.FrameSaved += _phoneFeed.KeepScreen;
+        _logHub.EntryLogged += _phoneFeed.KeepLine;
         var pairing = new PhonePairing(AppState.PhoneAccess);
         PhoneAccessViewModel? card = null;
         var bridge = new PhoneBridge(
             token => Dispatcher.UIThread.InvokeAsync(() => JsonSerializer.Serialize(BuildPhoneSnapshot(), PhoneJson.Options)).GetTask().WaitAsync(token),
             (command, token) => Dispatcher.UIThread.InvokeAsync(() => ExecutePhoneCommandAsync(command)).WaitAsync(token),
             phone => card!.PhonePaired(phone), phone => card!.PhoneLeft(phone));
-        return card = new PhoneAccessViewModel(StateStore, AppState, pairing, new PhoneAccessService(AppState.PhoneAccess, bridge, pairing))
+        return card = new PhoneAccessViewModel(StateStore, AppState, pairing, new PhoneAccessService(AppState.PhoneAccess, bridge, pairing, _phoneFeed))
         {
             ConfirmHandler = (title, message, text) => ShowConfirmHandler?.Invoke(title, message, text) ?? Task.FromResult(false)
         };
@@ -66,13 +58,12 @@ public partial class MainViewModel
 
     private PhoneProject ToPhone(ScriptItemViewModel s)
     {
-        var hasScreen = _screens.TryGetValue(s.Id, out var screen);
         var blocked = WhyBlocked(s);
         return new PhoneProject(
             s.Id, s.CardTitle, s.GameName, s.IsInQueue, s.RunState, s.QueueStatus,
             s.StatusMessage == Loc.Get("Common_Ready") ? null : s.StatusMessage, s.TargetSummaryText, s.SelectedQueueTaskOption!.Label,
             CanRunFromPhone(s) && blocked is null, s.CanStop, blocked, s.RunningSince,
-            AppState.RunReportEnabled && s.Manifest.GameWindow is { IsEmpty: false }, hasScreen ? screen.At : null);
+            AppState.RunReportEnabled && s.Manifest.GameWindow is { IsEmpty: false }, _phoneFeed.ScreenOf(s.Id)?.At);
     }
 
     // As on the project's own Run button.
@@ -94,23 +85,6 @@ public partial class MainViewModel
         var now = Environment.TickCount64;
         if (_childSignIn.At == 0 || now - _childSignIn.At > 5000) _childSignIn = (now, RdpChildSessionHost.HasSavedLoopbackCredential());
         return !_childSignIn.Saved;
-    }
-
-    private void KeepForPhones(LogEntry entry)
-    {
-        var log = _phoneLogs.GetOrAdd(entry.ScriptId, _ => new PhoneLog());
-        lock (log)
-        {
-            log.Lines.Enqueue(new PhoneLogLine(++log.Count, entry.Timestamp,
-                entry.Level switch { LogLevelKind.Error => "bad", LogLevelKind.Warning => "warn", _ => null }, entry.Message));
-            if (log.Lines.Count > MaxPhoneLogLines) log.Lines.Dequeue();
-        }
-    }
-
-    private List<PhoneLogLine> LogOf(string projectId, int after)
-    {
-        if (!_phoneLogs.TryGetValue(projectId, out var log)) return [];
-        lock (log) return log.Lines.Where(l => l.N > after).ToList();
     }
 
     // ---- What a phone may ask for ----
@@ -157,10 +131,10 @@ public partial class MainViewModel
                 return PhoneReply.Done;
 
             case "getScreen" when project is not null:
-                return _screens.TryGetValue(project.Id, out var screen) ? await PictureAsync(screen.Path, screen.At) : Refuse("Phone_NoPicture");
+                return _phoneFeed.ScreenOf(project.Id) is { } screen ? await PictureAsync(screen.Path, screen.At) : Refuse("Phone_NoPicture");
 
             case "getLog" when project is not null:
-                return PhoneReply.Done with { Lines = LogOf(project.Id, c.After ?? 0) };
+                return PhoneReply.Done with { Lines = _phoneFeed.LinesOf(project.Id, c.After ?? 0) };
 
             case "getRuns":
                 return PhoneReply.Done with { Runs = await ListRunsAsync() };
